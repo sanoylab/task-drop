@@ -9,39 +9,28 @@ import { VoiceRecorder } from "@/components/attachments/voice-recorder";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useClientIdentity } from "@/lib/client/use-client-identity";
-
-type AttachmentSummary = {
-  id: string;
-  kind: "image" | "audio" | "file";
-  fileName: string;
-  contentType: string;
-  sizeBytes: number;
-  transcriptStatus: string;
-  transcriptText: string | null;
-};
-
-type CommentSummary = {
-  id: string;
-  authorName: string;
-  authorType: "owner" | "client";
-  body: string;
-  createdAt: Date;
-  attachments: AttachmentSummary[];
-};
+import { buildInterleavedTimeline, type TimelineActivityEvent, type TimelineComment } from "@/lib/workItems/timeline";
 
 type CommentThreadProps = {
   projectId: string;
   workItemId: string;
-  comments: CommentSummary[];
+  comments: TimelineComment[];
+  // SPEC.md's P6.1 line: "Activity timeline interleaved with comments."
+  // Optional and defaults to none so this component still works for a
+  // plain comment-only thread if a caller has no activity data to hand it.
+  activityEvents?: TimelineActivityEvent[];
+  // The client-facing item detail page is a server-rendered page, so its
+  // default (router.refresh()) re-runs the page's own data fetching. The
+  // owner's side panel (P5.3) has no route to refresh — it fetches via
+  // TanStack Query — so it passes its own onPosted that invalidates that
+  // query instead.
+  onPosted?: () => void;
 };
 
 // SPEC.md: "Threaded comments on every item, with the same paste and voice
-// capture as the submit form." Posts to the new
-// /api/work-items/[id]/comments route (P4.6); on success just
-// router.refresh()es rather than reconciling attachment data locally — the
-// server-rendered parent page already resolves comment attachments, so a
-// refetch is simpler than duplicating that here.
-export function CommentThread({ projectId, workItemId, comments }: CommentThreadProps) {
+// capture as the submit form." Posts to /api/work-items/[id]/comments
+// (P4.6), reachable by both roles via requireProjectAccess.
+export function CommentThread({ projectId, workItemId, comments, activityEvents = [], onPosted }: CommentThreadProps) {
   const router = useRouter();
   const { identity } = useClientIdentity();
   const [body, setBody] = useState("");
@@ -75,36 +64,46 @@ export function CommentThread({ projectId, workItemId, comments }: CommentThread
       }
       setBody("");
       setAttachmentIds([]);
-      router.refresh();
+      if (onPosted) onPosted();
+      else router.refresh();
     } finally {
       setSubmitting(false);
     }
   }
 
+  const timeline = buildInterleavedTimeline(comments, activityEvents);
+
   return (
     <div className="space-y-4 text-base">
       <h2 className="text-xl font-semibold">Comments</h2>
 
-      {comments.length === 0 ? (
-        <p className="text-muted-foreground">No comments yet.</p>
+      {timeline.length === 0 ? (
+        <p className="text-muted-foreground">No activity yet.</p>
       ) : (
         <ul className="space-y-4">
-          {comments.map((comment) => (
-            <li key={comment.id} className="space-y-2 rounded-lg border border-border p-4">
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="font-medium">{comment.authorName}</span>
-                <span className="text-sm text-muted-foreground">{new Date(comment.createdAt).toLocaleString()}</span>
-              </div>
-              <p className="whitespace-pre-wrap">{comment.body}</p>
-              {comment.attachments.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {comment.attachments.map((attachment) => (
-                    <AttachmentView key={attachment.id} attachment={attachment} />
-                  ))}
+          {timeline.map((entry) =>
+            entry.kind === "activity" ? (
+              <li key={`activity-${entry.id}`} className="border-l-2 border-border pl-3 text-sm text-muted-foreground">
+                <p>{entry.description}</p>
+                <p className="text-xs">{new Date(entry.createdAt).toLocaleString()}</p>
+              </li>
+            ) : (
+              <li key={`comment-${entry.id}`} className="space-y-2 rounded-lg border border-border p-4">
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="font-medium">{entry.authorName}</span>
+                  <span className="text-sm text-muted-foreground">{new Date(entry.createdAt).toLocaleString()}</span>
                 </div>
-              )}
-            </li>
-          ))}
+                <p className="whitespace-pre-wrap">{entry.body}</p>
+                {entry.attachments.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {entry.attachments.map((attachment) => (
+                      <AttachmentView key={attachment.id} attachment={attachment} />
+                    ))}
+                  </div>
+                )}
+              </li>
+            ),
+          )}
         </ul>
       )}
 

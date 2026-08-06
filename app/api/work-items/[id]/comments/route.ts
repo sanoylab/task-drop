@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api/errors";
 import { canAccessWorkItem, requireProjectAccess } from "@/lib/auth/access";
 import { createCommentInputSchema } from "@/lib/comments/schemas";
-import { createComment, listCommentsByWorkItem } from "@/lib/comments/service";
+import { createComment, listCommentsWithAttachments } from "@/lib/comments/service";
 import { getWorkItem } from "@/lib/workItems/service";
 
 // Both roles read/write comments on an item, so this is gated by
@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const access = await requireProjectAccess(workItem.projectId);
   if (!access || !canAccessWorkItem(access, workItem)) return apiError(404, "Not found.");
 
-  const commentList = await listCommentsByWorkItem(workItemId);
+  const commentList = await listCommentsWithAttachments(workItemId);
   return NextResponse.json({ comments: commentList });
 }
 

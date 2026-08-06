@@ -82,7 +82,8 @@ for the loop this file supports.
 
 | Task | Status | Commit | Note |
 |------|--------|--------|------|
-| P6.1 – P6.5 | todo | | not started |
+| P6.1 | done   | PENDING | Owner side panel now reuses the same `CommentThread` P4.6 built for clients (owner authorName already forced server-side) — added `onPosted` (owner invalidates its TanStack Query cache instead of `router.refresh()`) and `activityEvents` (new `lib/workItems/timeline.ts`'s `buildInterleavedTimeline`, sorts comments+activity into one chronological list — SPEC.md's literal "interleaved" ask, wired for both roles from one implementation, not owner-only). `lib/comments/service.ts` gained `listCommentsWithAttachments` for the owner's single-round-trip fetch. Verified end to end in a real browser: changed status, posted an owner comment, confirmed both appear together in one timeline. Noted (not fixed, pre-existing/out of scope): activity events show the owner's raw session email as actor rather than "Owner" — P6.5 polish. `npm run verify` green (208 Vitest tests, 3 Playwright tests). |
+| P6.2 – P6.5 | todo | | not started |
 
 ## Phase 7
 

@@ -1,12 +1,13 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useEffect } from "react";
 import { workItemStatusEnum } from "@/db/schema";
+import { CommentThread } from "@/components/client/comment-thread";
 import { Button } from "@/components/ui/button";
 import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
 import { useWorkItemDetail } from "@/lib/board/useWorkItemDetail";
-import { describeActivityEvent } from "@/lib/workItems/activityLabels";
 import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
 
 type ItemDetailPanelProps = {
@@ -22,6 +23,7 @@ type ItemDetailPanelProps = {
 export function ItemDetailPanel({ itemId, onClose }: ItemDetailPanelProps) {
   const { data, isLoading, isError } = useWorkItemDetail(itemId);
   const changeStatus = useChangeWorkItemStatus();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -83,21 +85,18 @@ export function ItemDetailPanel({ itemId, onClose }: ItemDetailPanelProps) {
 
             {data.workItem.description && <p className="text-sm whitespace-pre-wrap">{data.workItem.description}</p>}
 
-            <div className="space-y-2">
-              <h3 className="text-sm font-medium">Activity</h3>
-              {data.events.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No activity yet.</p>
-              ) : (
-                <ol className="space-y-2">
-                  {data.events.map((event) => (
-                    <li key={event.id} className="border-l-2 border-border pl-3 text-sm">
-                      <p>{describeActivityEvent(event)}</p>
-                      <p className="text-xs text-muted-foreground">{new Date(event.createdAt).toLocaleString()}</p>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
+            {/* SPEC.md's P6.1 line: "Activity timeline interleaved with
+                comments." Same CommentThread the client-facing item detail
+                page uses (P4.6) — the owner has no route to
+                router.refresh(), so onPosted invalidates this panel's own
+                TanStack Query cache entry instead. */}
+            <CommentThread
+              projectId={data.workItem.projectId}
+              workItemId={data.workItem.id}
+              comments={data.comments}
+              activityEvents={data.events}
+              onPosted={() => queryClient.invalidateQueries({ queryKey: ["work-item-detail", itemId] })}
+            />
           </>
         )}
       </div>

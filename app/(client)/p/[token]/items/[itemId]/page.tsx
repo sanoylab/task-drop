@@ -7,6 +7,7 @@ import { resolveClientEntry } from "@/lib/accessLinks/entry";
 import { canAccessWorkItem } from "@/lib/auth/access";
 import { listCommentsByWorkItem } from "@/lib/comments/service";
 import { listAttachmentsByCommentIds, listAttachmentsByWorkItem } from "@/lib/uploads/service";
+import { listActivityEvents } from "@/lib/workItems/activity";
 import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
 import { getWorkItem } from "@/lib/workItems/service";
 
@@ -24,9 +25,10 @@ export default async function ClientItemDetailPage({
   const grant = { role: "client" as const, accessLinkId: accessLink.id, canViewAllItems: accessLink.canViewAllItems };
   if (!canAccessWorkItem(grant, item)) notFound();
 
-  const [itemAttachments, comments] = await Promise.all([
+  const [itemAttachments, comments, activityEvents] = await Promise.all([
     listAttachmentsByWorkItem(item.id),
     listCommentsByWorkItem(item.id),
+    listActivityEvents(item.id),
   ]);
   const commentAttachments = await listAttachmentsByCommentIds(comments.map((comment) => comment.id));
   const attachmentsByComment = new Map<string, typeof commentAttachments>();
@@ -72,6 +74,7 @@ export default async function ClientItemDetailPage({
             ...comment,
             attachments: attachmentsByComment.get(comment.id) ?? [],
           }))}
+          activityEvents={activityEvents}
         />
       </div>
     </IdentityGate>

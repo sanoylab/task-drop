@@ -1041,3 +1041,45 @@ directly): created an item via the owner API, posted a comment on it
 through the real `/api/work-items/{id}/comments` route, and searched via
 `/api/work-items?search=...` for a word that only appears in that comment.
 Phase 5 (owner board, filters, search, shortcuts) is complete.
+
+## 2026-08-06 — P6.1: owner comment participation, genuinely interleaved timeline
+
+Rather than build a separate owner-side comment UI, extended the same
+`CommentThread` P4.6 built for the client-facing item detail page — it
+already posts to `/api/work-items/{id}/comments`, which already handles
+both roles (owner authorName forced to `"Owner"` server-side, per P4.6's
+own reasoning). Two changes made it reusable from the owner's side panel:
+
+1. `onPosted?: () => void` prop, defaulting to the existing
+   `router.refresh()`. The client-facing page is a Server Component, so
+   refreshing the route re-fetches its comments; the owner's side panel
+   (P5.3) has no route to refresh at all — it's client-rendered via
+   TanStack Query — so it passes `() =>
+   queryClient.invalidateQueries({queryKey: ["work-item-detail", itemId]})`
+   instead.
+2. `activityEvents?: TimelineActivityEvent[]`, merged with `comments` via
+   a new pure `lib/workItems/timeline.ts` (`buildInterleavedTimeline`,
+   sorts both into one chronological list) — this is SPEC.md's literal
+   P6.1 ask, "Activity timeline interleaved with comments," and it's not
+   owner-only: the client-facing page now passes its own
+   `listActivityEvents` result through the same prop, so both roles get
+   the same interleaved view from one implementation instead of two
+   diverging ones.
+
+`lib/comments/service.ts` gained `listCommentsWithAttachments` — the
+client-facing page is a Server Component that already resolves comments
+and their attachments as two separate direct calls; the owner's panel
+fetches over the API instead, so bundling both into one response keeps
+that a single round trip. `GET /api/work-items/{id}/comments`'s response
+shape gained an `attachments` field per comment as a result; nothing else
+consumed that route before this, so it's not a breaking change.
+
+Verified end to end in a real browser (not just that the panel opens):
+opened an item's side panel, changed its status (produces a real activity
+event), posted an owner comment, and confirmed both the activity line and
+the comment appear together in one chronological list, with the comment
+correctly authored as "Owner" regardless of what displayed. Noted, not
+fixed (pre-existing, outside this task's scope): activity events show the
+owner's raw session email as the actor (`transitionWorkItemStatus`'s
+convention since P2.7) rather than "Owner," a minor inconsistency worth
+picking up in P6.5's polish pass rather than refactoring here.
