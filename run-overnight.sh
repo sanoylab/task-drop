@@ -25,6 +25,28 @@ MAX_BUDGET_USD="${MAX_BUDGET_USD:-}"
 LIMIT_WAIT="${LIMIT_WAIT:-1800}"        # 30 minutes between usage-limit retries
 MAX_LIMIT_WAITS="${MAX_LIMIT_WAITS:-16}" # give up after ~8 hours of waiting
 
+# --- single-instance lock ----------------------------------------------------
+# Two supervisors against one working tree race on git and PROGRESS.md, so only
+# one may run. The lock records this shell's PID and is removed on exit; a lock
+# left behind by a dead process is treated as stale and reclaimed.
+LOCKFILE=".agent/run.pid"
+if [ -f "$LOCKFILE" ]; then
+  OLDPID=$(cat "$LOCKFILE" 2>/dev/null)
+  case "$OLDPID" in
+    '' | *[!0-9]*) OLDPID='' ;;   # empty or non-numeric: treat as stale
+  esac
+  if [ -n "$OLDPID" ] && ps -p "$OLDPID" -o command= 2>/dev/null | grep -q 'run-overnight'; then
+    echo "run-overnight.sh is already running as PID $OLDPID."
+    echo "Stop that one first, or create .agent/STOP and wait for it to exit."
+    exit 1
+  fi
+  echo "Reclaiming stale lock ${LOCKFILE} (no run-overnight.sh at PID ${OLDPID:-unreadable})."
+  rm -f "$LOCKFILE"
+fi
+echo $$ > "$LOCKFILE"
+trap 'rm -f "$LOCKFILE"' EXIT
+trap 'rm -f "$LOCKFILE"; exit 130' INT TERM HUP
+
 notify() {
   [ -n "$NTFY_TOPIC" ] && curl -s -d "$1" "https://ntfy.sh/$NTFY_TOPIC" >/dev/null 2>&1
   return 0
