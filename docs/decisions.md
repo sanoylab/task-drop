@@ -562,3 +562,17 @@ as P3.5/P3.6 (temporary scratch route + Playwright, removed before commit):
 uploaded a fake PDF, confirmed the card rendered with the right name/size,
 followed the real 307 redirect through to the actual uploaded bytes, and
 removed it.
+
+## 2026-08-05 — P3.9 deferred until after P4.5
+
+P3.9's own text offers the choice explicitly: "can use a stub project/link
+until Phase 4 ships the real client UI, or be sequenced after P4 if that's
+cleaner." Building a stub project/access-link path now would mean writing
+a throwaway version of exactly what P4.1/P4.2 build for real (access link
+creation, the scoped cookie, `/p/{token}` entry) — pure duplication, against
+CLAUDE.md's simplicity mandate, for a test that Phase 4 will make obsolete
+within a few tasks anyway. Sequencing after P4.5 (the real client submit
+form, which is also what this e2e path needs to click through) avoids that
+throwaway work entirely. Left P3.9 as `todo` in PROGRESS.md rather than
+`blocked` — nothing failed, it's a deliberate reordering — with a note to
+pick it back up once P4.5 lands. Proceeding to Phase 4 next.
