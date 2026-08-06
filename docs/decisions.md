@@ -86,3 +86,39 @@ Phase 3 (owner session secrets, S3-compatible storage, transcription
 provider). `minio-init` is a one-shot `mc` container that creates and
 privatizes the local bucket on `docker compose up`; it exits 0 after running,
 which is expected, not a crash.
+
+## 2026-08-05 — Schema additions beyond SPEC.md's literal column lists (P1.5)
+
+Three deviations from SPEC.md's Data model section, all needed to actually
+implement features the spec requires elsewhere:
+
+1. **`projects.code` and `projects.itemSeq`, not in SPEC.md's `projects`
+   column list.** `shortRef` (e.g. `ASA-14`) needs a stable short prefix per
+   project (`code`, unique, derived from `name` at creation — implemented in
+   P2.4/P2.5) and an atomically-incrementable counter (`itemSeq`) so the
+   numeric suffix can be generated with `UPDATE projects SET item_seq =
+   item_seq + 1 WHERE id = $1 RETURNING item_seq` inside the same transaction
+   that inserts the work item — safe under concurrent submissions, unlike
+   `COUNT(*) + 1`.
+2. **`activityEvents.deletedAt` added; `projectAccessLinks.deletedAt` and
+   `rateLimits.id`/`.deletedAt` deliberately omitted.** CLAUDE.md's "every
+   table gets `deletedAt`" is a blanket rule, but SPEC.md's literal column
+   list for `activityEvents` doesn't include it — added it anyway since the
+   blanket rule is more explicit and there's no reason an audit event
+   couldn't need redaction later. `projectAccessLinks` already has its own
+   non-destructive removal marker (`revokedAt`) so a second `deletedAt` would
+   be redundant. `rateLimits` isn't user content at all — it's a pure counter
+   superseded by window rollover — so it gets neither a uuid `id` nor
+   `deletedAt`, matching SPEC.md's literal (and unusually minimal) column
+   list for that table exactly.
+3. **`workItemSearch` table, not named in SPEC.md's table list.** SPEC.md
+   asks for full-text search "covering title, description, and comment and
+   transcript text kept in sync by a trigger or a maintained search table."
+   Since that text spans three tables and a Postgres `GENERATED ALWAYS AS`
+   column can only reference columns in the same row, a single generated
+   `tsvector` column on `work_items` can't do it — spec's own alternative
+   ("maintained search table") is the only one that fits. Added
+   `work_item_search(work_item_id pk, search_vector tsvector, updated_at)`,
+   kept in sync by triggers written directly in the P1.6 migration SQL
+   (trigger logic isn't expressible in Drizzle's schema DSL). Wired up for
+   real querying in P5.6 per PLAN.md.
