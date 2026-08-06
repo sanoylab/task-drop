@@ -37,14 +37,20 @@ function getStorageOrigin(): string | null {
 export function middleware(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const storageOrigin = getStorageOrigin();
+  const storageSrc = storageOrigin ? ` ${storageOrigin}` : "";
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // P4.6's AttachmentView renders <img>/<audio> pointed at
+    // /api/attachments/{id}/download, which 307-redirects cross-origin to
+    // storage — img-src/media-src need the storage origin too, not just
+    // connect-src (which only covers the browser's own fetch/XHR PUT during
+    // upload, P3.5's fallout entry).
+    `img-src 'self' data: blob:${storageSrc}`,
     "font-src 'self' data:",
-    `connect-src 'self'${storageOrigin ? ` ${storageOrigin}` : ""}`,
-    "media-src 'self' blob:",
+    `connect-src 'self'${storageSrc}`,
+    `media-src 'self' blob:${storageSrc}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

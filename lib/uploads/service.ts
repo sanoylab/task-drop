@@ -1,4 +1,4 @@
-import { and, eq, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { attachments } from "@/db/schema";
 import { generateStorageKey, getPresignedUploadUrl } from "@/lib/storage/presign";
@@ -32,6 +32,24 @@ export async function createPendingUpload(input: PresignUploadInput) {
 export async function getAttachment(id: string) {
   return db.query.attachments.findFirst({
     where: and(eq(attachments.id, id), isNull(attachments.deletedAt)),
+  });
+}
+
+// Top-level attachments on a work item (P4.6's item detail page) — those
+// pasted/recorded while composing the item itself, not any of its
+// comments' own attachments (commentId IS NULL excludes those).
+export async function listAttachmentsByWorkItem(workItemId: string) {
+  return db.query.attachments.findMany({
+    where: and(eq(attachments.workItemId, workItemId), isNull(attachments.commentId), isNull(attachments.deletedAt)),
+    orderBy: [asc(attachments.createdAt)],
+  });
+}
+
+export async function listAttachmentsByCommentIds(commentIds: string[]) {
+  if (commentIds.length === 0) return [];
+  return db.query.attachments.findMany({
+    where: and(inArray(attachments.commentId, commentIds), isNull(attachments.deletedAt)),
+    orderBy: [asc(attachments.createdAt)],
   });
 }
 

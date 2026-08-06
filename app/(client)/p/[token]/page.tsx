@@ -34,19 +34,24 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {items.map((item) => (
-              <li
-                key={item.id}
-                className={cn("space-y-1 p-4", item.status === "needs_info" && "bg-amber-50 dark:bg-amber-950/30")}
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <p className="font-medium">{item.title}</p>
-                  <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                    {WORK_ITEM_STATUS_LABELS[item.status]}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type]}
-                </p>
+              <li key={item.id}>
+                <Link
+                  href={`/p/${token}/items/${item.id}`}
+                  className={cn(
+                    "block space-y-1 p-4 hover:bg-muted",
+                    item.status === "needs_info" && "bg-amber-50 dark:bg-amber-950/30",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <p className="font-medium">{item.title}</p>
+                    <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                      {WORK_ITEM_STATUS_LABELS[item.status]}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type]}
+                  </p>
+                </Link>
               </li>
             ))}
           </ul>

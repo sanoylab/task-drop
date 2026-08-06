@@ -29,3 +29,15 @@ export async function requireProjectAccess(projectId: string): Promise<ProjectAc
 
   return { role: "client", accessLinkId: accessLink.id, canViewAllItems: accessLink.canViewAllItems };
 }
+
+// Project-level access (above) isn't enough for a single work item once
+// canViewAllItems is false — SPEC.md: "canViewAllItems decides whether the
+// client sees every item in the project or only items submitted through
+// their link." Used by the item detail page/comment routes (P4.6) so a
+// scoped-link client can't view or comment on another submitter's item by
+// guessing its id.
+export function canAccessWorkItem(access: ProjectAccessGrant, workItem: { accessLinkId: string | null }): boolean {
+  if (access.role === "owner") return true;
+  if (access.canViewAllItems) return true;
+  return workItem.accessLinkId === access.accessLinkId;
+}

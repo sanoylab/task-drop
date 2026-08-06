@@ -750,3 +750,52 @@ headlessly), submits, and asserts the confirmation screen shows a real
 `shortRef` and the new item appears back on the board. This is SPEC.md's
 first required critical path ("anonymous submit with an attachment"),
 satisfied for real rather than against a stub.
+
+## 2026-08-05 — P4.6: client item detail + comment thread
+
+New `lib/comments/` mirrors P4.5's work-item pattern exactly: `createComment`
+links pre-uploaded `attachmentIds` inside the same transaction as the
+comment insert (scoped to project + still-unlinked, same anti-hijack guard),
+then refreshes search once if anything got linked. `POST`/`GET
+/api/work-items/[id]/comments` is gated by `requireProjectAccess` plus a new
+`canAccessWorkItem()` helper in `lib/auth/access.ts` — project-level access
+alone isn't enough once `canViewAllItems` is false, since a scoped client
+could otherwise comment on another submitter's item just by guessing its
+id. The owner's comment `authorName` is hard-coded to `"Owner"` rather than
+trusting the request body or inventing a display-name field — there's only
+ever one owner (SPEC.md's access model), and env vars only carry
+`OWNER_EMAIL`/`OWNER_PASSWORD_HASH`, neither fit for client-visible display.
+
+`components/client/attachment-view.tsx` is the first *read-only* attachment
+renderer in this codebase — every Phase 3 component (`PasteCaptureZone`,
+`VoiceRecorder`, `FileAttachmentZone`) only ever shows an in-progress
+upload's local blob preview, never an already-uploaded attachment fetched
+back from storage. Rendering it via `<img>`/`<audio src="/api/attachments/
+{id}/download">` surfaced a CSP gap the same way P3.5's upload flow did:
+`img-src`/`media-src` only had `'self' blob:` (blob: covers local previews;
+the download route 307s cross-origin to the storage origin for the actual
+bytes), so `connect-src`'s existing storage-origin allowance from P3.5
+didn't cover rendering — added the same `NEXT_PUBLIC_S3_ENDPOINT`-derived
+origin to `img-src`/`media-src` in `middleware.ts`. Verified the fix
+directly: `<img>`'s `naturalWidth > 0` after navigating to the item detail
+page, not just the absence of a console error.
+
+Also found and fixed a real, small accessibility/testability gap while
+verifying in a browser: `PasteCaptureZone`'s "upload done" checkmark had no
+`aria-label` (unlike `VoiceRecorder`'s matching indicator, which already
+does), making "has this specific upload finished" impossible to query
+reliably — both for a screen reader and for this session's own Playwright
+verification scripts, which is exactly what surfaced it (a script that
+waited on the wrong, always-present "remove" button occasionally submitted
+before the paste upload had actually finished). Added `aria-label="Uploaded"`
+to match.
+
+One more thing chased down during verification, confirmed as *not* a bug:
+right after posting a comment, `router.refresh()`'s re-render doesn't show
+the new comment's attachment in the very next frame — an immediate
+`.count()` check finds nothing, but `page.waitForSelector` (which retries)
+finds it within a couple of seconds, and a hard reload always shows it
+immediately. Normal RSC refetch/streaming latency, not a data bug — the
+`createComment` transaction that links the attachment already committed
+before the route handler responds, confirmed by direct Postgres inspection
+matching the eventual render.

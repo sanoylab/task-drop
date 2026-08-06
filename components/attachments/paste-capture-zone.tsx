@@ -177,7 +177,7 @@ export function PasteCaptureZone({ projectId, onAttached, onRemoved, children, c
               )}
               {item.status === "done" && (
                 <span className="absolute top-1 left-1 rounded-full bg-background/80 p-0.5">
-                  <Check className="size-3 text-primary" />
+                  <Check className="size-3 text-primary" aria-label="Uploaded" />
                 </span>
               )}
               <button
