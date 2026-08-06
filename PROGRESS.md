@@ -21,7 +21,7 @@ for the loop this file supports.
 | P1.7 | done   | PENDING | `lib/db/client.ts`: `postgres.js` module-level singleton, `max: 1`, `idle_timeout: 20`, `prepare: false`, reads only `DATABASE_URL`, wrapped in `drizzle()` with the schema attached. Exercised indirectly by the P1.9 health check route. |
 | P1.8 | done   | PENDING | `db/seed.ts` (run via `npm run seed` / `tsx`, added as an explicit devDependency — see decisions log): one "DEMO" project, 6 work items spanning every status and type, an activity event per item plus one comment + status-change event on the `needs_info` item. Idempotent: checks for an existing project by `code` and skips with a log line if found. Verified against Docker Postgres: first run inserts all 6, second run no-ops. |
 | P1.9 | done   | PENDING | `lib/health.ts` (`checkHealth()`, `select 1` via the P1.7 client) + thin `GET /api/health` route (200 when ok, 503 otherwise). Added `vitest.setup.ts` (loads `.env.local` for test workers, which don't inherit Next's own env loading) wired via `vitest.config.mts`'s `setupFiles`. Verified with a Vitest test against the real Docker Postgres and a curl smoke test through `npm run dev`. |
-| P1.10 | todo  |        | |
+| P1.10 | done  | PENDING | `@playwright/test` installed, `npx playwright install chromium --with-deps` run. `playwright.config.ts` boots via `npm run start` against the already-built `.next` (reuses the `build` step `npm run verify` runs first, rather than rebuilding under Turbopack dev). `e2e/health.spec.ts` placeholder hits `/api/health`. `npm run test:e2e` passes. |
 | P1.11 | todo  |        | |
 | P1.12 | todo  |        | |
 
