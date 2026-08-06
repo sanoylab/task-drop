@@ -92,4 +92,5 @@ for the loop this file supports.
 
 | Task | Status | Commit | Note |
 |------|--------|--------|------|
-| P7.1 – P7.2 | todo | | not started |
+| P7.1 | done   | 2101cd3 | Rewrote `README.md` (was still the create-next-app boilerplate): stack summary, zero-cloud-account local dev (`docker compose up` + `npm run dev`), a full environment variable table (cross-checked against `.env.example`'s actual comments, not re-derived from memory), the `task_drop` schema/`DATABASE_URL`-only database section with "running migrations against a remote database" instructions, a "swapping providers" section covering DB/storage (env-var-only, per `lib/db/client.ts`/`lib/storage/`) and how to add a real `TranscriptionProvider`, and a Vercel deployment section including the Hobby-plan daily-cron caveat already flagged in P6.2's decisions log. `npm run verify` green (243 Vitest tests, 3 Playwright tests, doc-only change). |
+| P7.2 | todo | | not started |
