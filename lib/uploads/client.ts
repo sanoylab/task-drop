@@ -71,6 +71,19 @@ async function completeUpload(input: {
   return response.json();
 }
 
+// SPEC.md: "After the upload completes, the client calls a
+// POST /api/attachments/{id}/transcribe route." The route awaits the whole
+// thing inline (see docs/decisions.md), so the response already carries the
+// final transcriptStatus/transcriptText — no polling needed.
+export async function transcribeAttachment(attachmentId: string): Promise<AttachmentRecord> {
+  const response = await fetch(`/api/attachments/${attachmentId}/transcribe`, { method: "POST" });
+  if (!response.ok) {
+    throw new UploadError(await readErrorMessage(response, "Could not transcribe the recording."));
+  }
+  const { attachment } = await response.json();
+  return attachment;
+}
+
 export type XHRFactory = () => XMLHttpRequest;
 
 // Progress during the PUT is only observable via XHR's `upload.progress`

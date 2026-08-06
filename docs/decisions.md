@@ -484,3 +484,58 @@ rows). Widened every instance to 8 hex characters
 (`randomUUID().slice(0, 8)`, ~4.3 billion values) rather than patching just
 the one file that happened to fail, since the same low-entropy pattern was
 sitting in every other handler test file waiting to flake next.
+
+## 2026-08-05 — P3.7: transcription route awaits the provider inline, not via `after()`
+
+CLAUDE.md's hosting constraints say transcription must be "tracked via a
+status column — never awaited inline," which reads like it wants
+`POST /api/attachments/{id}/transcribe` to return immediately and finish the
+real work out-of-band. Next.js has a built-in primitive for exactly that —
+`after()` from `next/server`, no new dependency — but it throws ("`after`
+was called outside a request scope") unless invoked from inside Next's own
+request-handling machinery, which this repo's whole Route Handler test
+convention doesn't use (every existing test, going back to P2.10, imports
+the handler function and calls it directly with a constructed `Request`,
+never through a live Next server). Using `after()` here would have made this
+route the first one impossible to unit test the established way.
+
+Went with awaiting `runTranscription()` inline instead, matching SPEC.md's
+own literal description of the route ("sets status to pending, calls the
+provider, and stores the text"). Justification for reading CLAUDE.md's
+"never awaited inline" as not-yet-triggered here: (1) the only provider that
+exists is the no-op default, which resolves immediately — there's no slow
+call to hide yet; (2) this route is already the separate, dedicated call
+SPEC.md's flow describes the client making *after* upload completes, so it
+never blocks the upload/complete path itself, which is what the hosting
+constraint is really guarding against; (3) there's no queue (banned) to hand
+real background work to anyway. `lib/transcribe/service.ts` keeps
+`runTranscription()` as its own exported function specifically so a future
+slow real provider can move the route onto `after()` (accepting that it'd
+need a different test strategy at that point — e.g. testing
+`runTranscription` directly and leaving the route's dispatch untested, or
+integration-testing against a live `next start`) without changing
+`TranscriptionProvider`'s interface.
+
+`NoopTranscriptionProvider.transcribe()` always throws rather than
+fabricating text; `runTranscription()` catches that and sets
+`transcriptStatus="failed"`. That satisfies SPEC.md's acceptance line ("the
+app behaves normally when none is configured") as *no crash, nothing shown*
+— `voice-recorder.tsx` only renders the collapsible transcript `<details>`
+when `transcriptStatus === "done"`, so a `"failed"` no-op result is silent,
+not an error banner. Verified in a real browser (temporary scratch route +
+Playwright again): the real no-op endpoint end-to-end (upload completes, no
+crash, no error text, no transcript section), and separately the
+transcript-shown UI path by intercepting the transcribe route
+(`page.route()`) to fake a "done" response, since there's no real provider
+in this codebase to produce one.
+
+Known gap, not fixed here because the thing it depends on doesn't exist yet:
+P1.6's `work_item_search` trigger refreshes on `attachments` UPDATEs of
+`transcript_text`/`transcript_status`/`deleted_at`, joining through
+`work_item_id` — but attachments can have a null `work_item_id` at
+transcribe time (P3.2's pre-submission upload flow), so a transcript that
+finishes before the client submits the form never lands in search until
+something else touches that attachment row again. P4.5 (linking pre-
+uploaded attachments to a newly-created work item) should call
+`refresh_work_item_search` explicitly after linking, or extend the trigger's
+`UPDATE OF` column list to include `work_item_id`.

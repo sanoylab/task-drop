@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { pickSupportedAudioMimeType } from "@/lib/uploads/audio";
-import { type AttachmentRecord, UploadError, uploadAttachment } from "@/lib/uploads/client";
+import { type AttachmentRecord, UploadError, transcribeAttachment, uploadAttachment } from "@/lib/uploads/client";
 import { MAX_VOICE_MEMO_SECONDS } from "@/lib/uploads/limits";
 import { ProgressRing } from "./progress-ring";
 
@@ -37,6 +37,7 @@ export function VoiceRecorder({ projectId, onAttached, onRemoved, className }: V
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [attachment, setAttachment] = useState<AttachmentRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [transcribing, setTranscribing] = useState(false);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -109,6 +110,17 @@ export function VoiceRecorder({ projectId, onAttached, onRemoved, className }: V
           setAttachment(completed);
           setStatus("done");
           onAttached?.(completed);
+
+          // SPEC.md: "After the upload completes, the client calls
+          // POST /api/attachments/{id}/transcribe." Best-effort: with the
+          // no-op default provider this settles on transcriptStatus=
+          // "failed" and nothing renders — see lib/transcribe's decisions
+          // log entry for why that's "behaves normally," not an error.
+          setTranscribing(true);
+          transcribeAttachment(completed.id)
+            .then((withTranscript) => setAttachment(withTranscript))
+            .catch(() => {})
+            .finally(() => setTranscribing(false));
         })
         .catch((err: unknown) => {
           setError(err instanceof UploadError ? err.message : "Upload failed.");
@@ -193,6 +205,7 @@ export function VoiceRecorder({ projectId, onAttached, onRemoved, className }: V
     setElapsedSeconds(0);
     setProgress(0);
     setError(null);
+    setTranscribing(false);
   }, []);
 
   const discard = useCallback(() => {
@@ -241,6 +254,15 @@ export function VoiceRecorder({ projectId, onAttached, onRemoved, className }: V
             <Trash2 className="size-4" />
           </Button>
         </div>
+      )}
+
+      {status === "done" && transcribing && <p className="text-xs text-muted-foreground">Transcribing…</p>}
+
+      {status === "done" && attachment?.transcriptStatus === "done" && attachment.transcriptText && (
+        <details className="rounded-lg border border-border p-2 text-sm">
+          <summary className="cursor-pointer text-muted-foreground">Transcript</summary>
+          <p className="mt-2 whitespace-pre-wrap">{attachment.transcriptText}</p>
+        </details>
       )}
 
       {status === "error" && (
