@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { listProjects } from "@/lib/projects/service";
 import { CreateProjectForm } from "./create-project-form";
 
@@ -13,12 +14,17 @@ export default async function ProjectsPage() {
       ) : (
         <ul className="divide-border rounded-lg border divide-y">
           {projects.map((project) => (
-            <li key={project.id} className="p-4">
-              <p className="font-medium">{project.name}</p>
-              <p className="text-muted-foreground text-sm">
-                {project.code}
-                {project.archivedAt ? " · archived" : ""}
-              </p>
+            <li key={project.id} className="flex items-center justify-between gap-4 p-4">
+              <div>
+                <p className="font-medium">{project.name}</p>
+                <p className="text-muted-foreground text-sm">
+                  {project.code}
+                  {project.archivedAt ? " · archived" : ""}
+                </p>
+              </div>
+              <Link href={`/projects/${project.id}/access-links`} className="text-primary text-sm underline underline-offset-2">
+                Access links
+              </Link>
             </li>
           ))}
         </ul>
