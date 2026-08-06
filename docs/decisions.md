@@ -1300,3 +1300,48 @@ environment — verified by code inspection only; flagged in SUMMARY.md.
 change; the two extra bugs above were each confirmed fixed with a
 real-browser Playwright scratch script (deleted before commit, per this
 session's convention) before being folded into this commit.
+
+## 2026-08-06 — Attachments move into Postgres; daily submission cap
+
+Two owner requests before deploying: drop the S3-compatible dependency so the
+deployment needs as few services as possible, and cap how many requests a
+client can submit per day.
+
+**Storage.** The owner initially asked for local files. That cannot work on the
+documented deploy target: Vercel's filesystem is read-only outside `/tmp`,
+`/tmp` is not shared between invocations, and everything is wiped on a cold
+start — client screenshots would silently disappear. Postgres was chosen
+instead: the database already exists, so it adds no service, works on any host,
+survives redeploys, and is covered by the database's own backups.
+
+`STORAGE_DRIVER` (`postgres` default, `s3` still supported) picks the backend
+inside `lib/storage/` only; nothing outside that directory knows which is in
+use, so CLAUDE.md's portability rule holds.
+
+The bytes live in their own `attachment_blobs` table rather than a column on
+`attachments`. Drizzle's `findMany`/`findFirst` select every column, so a
+`bytea` on the attachments row would have dragged megabytes of image data into
+every attachment listing on the board and the client page.
+
+The postgres driver has no object store to presign against, so it signs URLs
+pointing at this app's own `/api/storage/[key]` route: HMAC over
+`SESSION_SECRET`, scoped to one key, one method, and an expiry. That preserves
+the presign/PUT/complete contract exactly, so `lib/uploads/client.ts` and every
+attachment component are unchanged — they just PUT to a different origin.
+
+**Consequence: the upload cap dropped from 25 MB to 4 MB.** SPEC.md's 25 MB
+assumed bytes went browser -> S3 and never touched the app. Through a Route
+Handler, Vercel rejects any body over 4.5 MB before our code runs, so a 25 MB
+limit would only produce a confusing platform-level failure. Raise it with
+`NEXT_PUBLIC_MAX_UPLOAD_MB` when self-hosting or using the s3 driver.
+
+**Rate limiting.** The `rateLimits` table shipped in Phase 1 but nothing ever
+read or wrote it, so CLAUDE.md's "rate-limit every anonymous endpoint" was
+unimplemented until now. `MAX_POSTS_PER_DAY` (default 100) is enforced per
+access link *and* per IP, so one visitor cannot exhaust a whole client's
+allowance. The counter is a single `INSERT .. ON CONFLICT DO UPDATE .. RETURNING`
+— a read-then-write would let two concurrent submissions both read 99 and both
+write 100. Owner-created items bypass it: the cap guards against anonymous
+abuse, not against the owner using their own board. The window is a UTC
+calendar day rather than a rolling 24h, so "100 a day" resets at a time a
+person can predict.

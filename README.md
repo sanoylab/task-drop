@@ -1,145 +1,200 @@
+<div align="center">
+
 # TaskDrop
 
-A lightweight feedback and task tracker a solo engineer shares directly with
-non-technical clients via an unauthenticated share link (`/p/{token}`) — no
-client accounts, no signup, no email threads. Full functional spec is
-[`SPEC.md`](./SPEC.md).
+**Client feedback that never turns into an email thread.**
 
-## Stack
+Share one link. Your client reports what's broken — with screenshots and voice
+notes — and watches it get fixed. No accounts, no logins, no chasing.
 
-Next.js 15 (App Router) · TypeScript · Tailwind v4 + shadcn/ui · TanStack
-Query · Drizzle ORM + `postgres.js` · Postgres · S3-compatible object storage
-(MinIO/R2/Supabase Storage/B2) · Zod · `jose` (signed session cookies) ·
-Vitest + Playwright. See `CLAUDE.md` for the full list and the hard
-constraints (4.5 MB request body cap, short function timeouts, no
-in-process state, single `DATABASE_URL`) this app is built around.
+</div>
 
-## Local development (zero cloud accounts)
+<div align="center">
+  <img src="docs/images/client-board.png" alt="The client's view: a project page with a four-stage Kanban of their requests, with one column highlighted because it needs their reply" width="820">
+  <p><em>What your client sees when they open the link. No sign-up, no password.</em></p>
+</div>
 
-Everything runs offline. `docker-compose.yml` starts a local Postgres and a
-local MinIO (S3-compatible object storage) with a bucket already created.
+---
+
+## The problem
+
+You build things for people who are not engineers. When something is wrong they
+email you a blurry photo of their screen, or send a WhatsApp voice note, or say
+"the button doesn't work" with no page, no browser, no context. You lose track
+of what's outstanding, and they lose track of what you've already fixed.
+
+TaskDrop gives each client a single unauthenticated link. They paste a
+screenshot, record a voice memo, and hit submit. You get a board with the
+browser, OS, and page URL already attached.
+
+## What it does
+
+- **One share link per client.** No account, no password, no invite email.
+  Revoke a link and it 404s immediately.
+- **Paste a screenshot anywhere** in the report form — the primary capture path,
+  not a file picker buried behind a button.
+- **Voice notes**, up to three minutes, with optional transcription.
+- **A Kanban both sides understand.** You see New / In progress / Blocked /
+  Done; your client sees the same four stages with the blocked column renamed
+  **Needs you**, because it's the only one that's a to-do for them.
+- **Threaded comments** on every request, with the same paste-and-record capture.
+- **Environment captured automatically** — browser, OS, viewport, and page URL,
+  so you never have to ask.
+- **CSV and Markdown export** of whatever the board is currently filtered to.
+- **A daily submission cap** per share link and per IP, so an unauthenticated
+  endpoint can't be used to flood your database.
+
+<div align="center">
+  <img src="docs/images/owner-board.png" alt="The owner's board: a four-column Kanban with filters, search, and export controls" width="820">
+  <p><em>Your side: drag between stages, or press <code>1</code>–<code>6</code> on a focused card.</em></p>
+</div>
+
+## Runs on almost nothing
+
+TaskDrop is built for one engineer and a handful of clients, so it needs
+**a Postgres database and nothing else**:
+
+- **No object storage account.** Uploaded screenshots and voice notes go in the
+  database by default, so they're covered by the same backup as everything else.
+  Point `STORAGE_DRIVER=s3` at R2/B2/MinIO if you'd rather.
+- **No Redis, no queue, no cron service.** Rate limits and counters live in
+  Postgres; scheduled cleanup is a plain HTTP route.
+- **No auth SaaS.** One owner account from environment variables, signed cookies
+  via `jose`.
+- **No email provider required.** Notifications fall back to a no-op, or push to
+  [ntfy.sh](https://ntfy.sh) with a topic name.
+
+## Quick start
+
+Everything runs offline. `docker-compose.yml` provides Postgres (and MinIO, only
+if you want to try the S3 driver).
 
 ```bash
-cp .env.example .env.local
-# fill in OWNER_PASSWORD_HASH and SESSION_SECRET — see "Environment
-# variables" below. Everything else in .env.example already matches the
-# docker-compose services and needs no changes for local dev.
-
-docker compose up -d --wait postgres minio
-docker compose up -d minio-init   # one-shot; exits 0, that's expected
-
+git clone <your-fork-url> taskdrop && cd taskdrop
 npm install
+cp .env.example .env.local
+
+docker compose up -d --wait postgres
 npm run db:migrate
+npm run seed          # optional: a demo project with sample requests
 npm run dev
 ```
 
-Open http://localhost:3000. Log in as the owner at `/login` with
-`OWNER_EMAIL` and the plaintext password you hashed into
-`OWNER_PASSWORD_HASH`. Optionally run `npm run seed` for a demo project with
-sample work items.
+Before you can sign in, set two values in `.env.local`:
 
-`npm run verify` (typecheck, lint, build, Vitest, Playwright) is what a
-change is actually judged against — it also brings up `postgres`/`minio` and
-runs migrations itself, so it works from a clean checkout with nothing
-running yet.
+```bash
+# 1. a signing secret
+openssl rand -base64 32
 
-## Environment variables
+# 2. a bcrypt hash of the password you want
+node -e "console.log(require('bcryptjs').hashSync('your-password', 10))"
+```
 
-Every variable is documented with inline comments in
-[`.env.example`](./.env.example) — copy it to `.env.local` for local dev, or
-set the same names as Vercel project environment variables in production.
-Summary:
+Paste them into `SESSION_SECRET` and `OWNER_PASSWORD_HASH`.
+
+> **Gotcha:** escape every `$` in the hash as `\$`. A bcrypt hash is mostly
+> `$`-delimited segments, and Next's env loader treats an unescaped `$word` as a
+> variable reference — silently turning your hash into something that will never
+> verify.
+
+Open <http://localhost:3000>, sign in at `/login`, create a project, and copy its
+access link. Open that link in a private window to see exactly what your client
+sees.
+
+## Configuration
+
+Every variable is documented inline in [`.env.example`](./.env.example).
 
 | Variable | Required | Notes |
 |---|---|---|
-| `DATABASE_URL` | yes | **The only** database configuration input. Never split into `PGHOST`/`PGUSER`/etc — see "Database" below. |
+| `DATABASE_URL` | yes | **The only** database input. Never split into `PGHOST`/`PGUSER`/etc. |
 | `OWNER_EMAIL` | yes | Single admin login. No signup flow, no user table. |
-| `OWNER_PASSWORD_HASH` | yes | bcrypt hash, never the plaintext password. Escape every `$` as `\$` in `.env.local` (Next's env loader treats unescaped `$word` as a variable reference and silently corrupts the hash). |
-| `SESSION_SECRET` | yes | Signs the `jose` JWT session cookies (owner and client). Generate with `openssl rand -base64 32`. |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | yes | Object storage, S3-compatible. Defaults in `.env.example` point at the local MinIO. |
-| `NEXT_PUBLIC_S3_ENDPOINT` | yes | Must match `S3_ENDPOINT`. Duplicated under `NEXT_PUBLIC_` so `middleware.ts`'s CSP can allow the browser's direct upload PUT against a presigned URL. Not a secret — the browser already sees this origin in every presigned URL. |
-| `TRANSCRIPTION_PROVIDER` | no | `none` (default) runs a no-op provider — voice memos upload and play fine, just without a transcript. See "Adding a real transcription provider" below. |
-| `CRON_SECRET` | no | Authorizes the daily upload-cleanup and notification-flush cron routes (`vercel.json`). Vercel sends this automatically as a Bearer token on cron-triggered requests once set as a project env var. Leave unset locally; trigger those routes manually with a matching header if you need to test them. |
-| `NTFY_TOPIC` | no | Unset uses a no-op `Notifier`. Set to a topic name to get a push notification (via [ntfy.sh](https://ntfy.sh)) on new client items/comments. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | no | Both unset uses a console `EmailSender` (logs instead of sending). Set both to send real emails via [Resend](https://resend.com) on status changes to "ready to test"/"done". |
+| `OWNER_PASSWORD_HASH` | yes | bcrypt hash, never the plaintext. Escape `$` as `\$`. |
+| `SESSION_SECRET` | yes | Signs session cookies and storage URLs. `openssl rand -base64 32`. |
+| `STORAGE_DRIVER` | no | `postgres` (default) keeps files in the database — no object-storage account. `s3` uses any S3-compatible store. |
+| `NEXT_PUBLIC_MAX_UPLOAD_MB` | no | Upload ceiling, default `4`. See the note below before raising it. |
+| `MAX_POSTS_PER_DAY` | no | Client submissions allowed per UTC day, default `100`. Counted per share link **and** per IP. `0` freezes submissions. |
+| `S3_*`, `NEXT_PUBLIC_S3_ENDPOINT` | only with `STORAGE_DRIVER=s3` | Endpoint, region, bucket, keys. Ignored by the default driver. |
+| `TRANSCRIPTION_PROVIDER` | no | `none` (default) runs a no-op — voice notes still upload and play, just without a transcript. |
+| `CRON_SECRET` | no | Bearer token for the scheduled cleanup routes (see `vercel.json`). |
+| `NTFY_TOPIC` | no | Unset uses a no-op notifier. Set it for push notifications on new client activity. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | no | Both unset logs emails to the console instead of sending. |
 
-## Database
+### About the upload limit
 
-All application tables live in the `task_drop` Postgres schema, never
-`public` — this is enforced by `drizzle.config.ts`'s `schemaFilter` and by
-the first migration running `CREATE SCHEMA IF NOT EXISTS task_drop;` before
-anything else. `DATABASE_URL` is the only configuration input; the app
-never reads `PGHOST`/`PGUSER`/`PGPASSWORD`/etc, and never assembles a
-connection string from parts.
+With `STORAGE_DRIVER=postgres`, file bytes travel through a Route Handler, and
+**Vercel rejects any request body over 4.5 MB** before your code runs. The
+default cap is therefore 4 MB. If you self-host, or use `STORAGE_DRIVER=s3`
+(where the browser uploads straight to the bucket and never touches the app),
+raise `NEXT_PUBLIC_MAX_UPLOAD_MB` freely.
 
-**Running migrations against a remote database.** Point `DATABASE_URL` (in
-`.env.local`, or your shell environment for a one-off run) at the remote
-connection string, then run:
+## Deploying
 
-```bash
-npm run db:migrate
-```
+Any host that runs Next.js and can reach a Postgres database. Vercel is the
+default target:
 
-This is the same command used locally — nothing about it is
-environment-specific. `npm run db:generate` creates a new migration file
-from a schema change under `db/schema/`; commit the generated SQL under
-`db/migrations/` along with the schema change itself.
+1. Create a Postgres database (Neon, Supabase, Render, or your own).
+2. Import the repo into Vercel.
+3. Set the environment variables above as Vercel project env vars.
+4. Run `npm run db:migrate` once, pointed at the production `DATABASE_URL`.
 
-If your provider offers a pooled connection string (e.g. via PgBouncer),
-prefer it in production — this app's serverless functions each open their
-own connection (`postgres.js` configured with `max: 1`, an idle timeout,
-and `prepare: false`, as a module-level singleton so it survives warm
-invocations), and a small unpooled instance can run out of connections
-under concurrent load.
+`vercel.json` registers the daily cleanup crons; they authenticate with
+`CRON_SECRET`.
 
-## Swapping providers
+## Architecture
 
-Everything provider-specific is isolated behind two directories, driven
-entirely by environment variables — no other application code imports a
-provider SDK (`@aws-sdk/*`, `postgres`, etc.) directly.
+Deliberately boring, and shaped by a few hard constraints:
 
-- **Database** (`lib/db/client.ts`): any Postgres-speaking provider works by
-  changing `DATABASE_URL` alone — Neon, Supabase, RDS, a self-hosted
-  instance. No code changes.
-- **Object storage** (`lib/storage/`): any S3-compatible provider works by
-  changing the `S3_*` variables alone — Cloudflare R2, Supabase Storage,
-  Backblaze B2, AWS S3 itself, or the local MinIO this repo defaults to.
-  Most non-AWS providers need `S3_FORCE_PATH_STYLE=true`; AWS S3 itself does
-  not.
+| Constraint | Consequence |
+|---|---|
+| Serverless request body caps | Uploads are a presign → PUT → complete handshake, so bytes never ride along with form data. |
+| Every invocation is cold and isolated | Rate limits and counters live in Postgres, never in memory. |
+| Short function timeouts | Transcription is triggered after upload and tracked with a status column, never awaited inline. |
+| Portability | Everything provider-specific lives in `lib/db/` and `lib/storage/`, driven entirely by env vars. |
 
-**Adding a real transcription provider.** `lib/transcribe/provider.ts`
-defines the `TranscriptionProvider` interface; `lib/transcribe/index.ts`
-selects an implementation by `TRANSCRIPTION_PROVIDER`. To add one (Whisper,
-Deepgram, etc.), add a new file alongside `noop.ts` implementing the
-interface, add a case for it in `getTranscriptionProvider()`, and add its
-API key to `.env.example`/your environment.
+All application tables live in a dedicated `task_drop` Postgres schema, never
+`public` — so TaskDrop can share a database with something else without
+colliding. Nothing is ever hard-deleted; every table carries `deletedAt`, which
+is what makes the ten-second undo after deleting a project real rather than
+cosmetic.
 
-## Deployment (Vercel)
+`docs/decisions.md` is an append-only log of every non-obvious choice and why it
+was made — including the ones that turned out to be wrong.
 
-1. Set every required environment variable from the table above as a
-   Vercel project environment variable (Production and Preview).
-2. Run `npm run db:migrate` against the production database before or as
-   part of your first deploy — migrations are not run automatically on
-   deploy.
-3. `vercel.json` already declares the two cron routes this app needs
-   (`/api/uploads/cleanup` daily, `/api/notify/flush` every 5 minutes) —
-   Vercel picks these up automatically. Note: the Hobby plan only runs cron
-   jobs once per day, which silently turns the notification coalescing
-   window from "a few minutes" into "once a day" — a Pro plan (or an
-   external scheduler hitting the same `CRON_SECRET`-gated endpoint) is
-   needed for that window to behave as designed.
-4. Deploy. `next build` (this repo uses `--turbopack`) and `next start` are
-   Vercel's defaults for a Next.js App Router project — no custom build
-   command needed.
+**Stack:** Next.js 15 (App Router) · TypeScript · Tailwind v4 + shadcn/ui ·
+TanStack Query · Drizzle ORM + `postgres.js` · Zod · `jose` · Vitest + Playwright.
 
-## Testing
+## Development
 
 ```bash
-npm run verify   # typecheck && lint && build && test && test:e2e
+npm run dev          # dev server
+npm run test         # Vitest
+npm run test:e2e     # Playwright
+npm run verify       # typecheck + lint + build + both test suites
 ```
 
-This is the bar every change in this repo is held to — see `CLAUDE.md`.
-Vitest covers validation, status transitions, access scoping, and most
-business logic against a real local Postgres (not mocks). Playwright covers
-two critical end-to-end paths: anonymous submission with a pasted
-attachment, and access-link revocation.
+`npm run verify` is the gate — a change isn't done because it looks right, it's
+done when verify passes. It brings its own infrastructure up first, so it works
+from a clean checkout.
+
+> **Note:** the test suites write to whatever `DATABASE_URL` points at. Point
+> them at a local or throwaway database, never production.
+
+## Contributing
+
+Issues and pull requests are welcome. Two things that will make review easy:
+
+- Run `npm run verify` before opening a PR.
+- Write the test in the same commit as the code, and append a line to
+  `docs/decisions.md` for anything non-obvious.
+
+The word "ticket" never appears in client-facing UI — it's always "request".
+Small thing, but the whole point is that this doesn't feel like a bug tracker to
+the person on the other end of the link.
+
+## License
+
+Not yet chosen — see the note at the top of the repository's issues, or add the
+license you want before publishing. MIT is the usual choice for a project like
+this; until a `LICENSE` file exists, default copyright applies and others have
+no right to reuse the code.
