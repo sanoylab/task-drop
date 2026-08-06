@@ -12,8 +12,8 @@ for the loop this file supports.
 
 | Task | Status | Commit | Note |
 |------|--------|--------|------|
-| P1.1 | done   | PENDING | Node/npm were missing from the box; installed via `brew install node@22` (prior session). Scaffolded via `create-next-app@15` (pinned major per approved stack — latest defaults to Next 16) into a temp dir and merged in, since create-next-app refuses to run in a non-empty directory. Directory layout from CLAUDE.md created. `npm run lint` and `npm run build` (turbopack) both pass. |
-| P1.2 | todo   |        | |
+| P1.1 | done   | cc2bef6 | Node/npm were missing from the box; installed via `brew install node@22` (prior session). Scaffolded via `create-next-app@15` (pinned major per approved stack — latest defaults to Next 16) into a temp dir and merged in, since create-next-app refuses to run in a non-empty directory. Directory layout from CLAUDE.md created. `npm run lint` and `npm run build` (turbopack) both pass. |
+| P1.2 | done   | PENDING | shadcn/ui init (`base-nova` preset -> `@base-ui/react`, see decisions log), `lucide-react`, `next-themes` wired via `components/theme-provider.tsx` + `components/theme-toggle.tsx`, `class="dark"` strategy, system default. Single indigo accent hue set in `app/globals.css` on top of shadcn's neutral scale. Verified light/dark render via `npm run dev` + curl smoke test. |
 | P1.3 | todo   |        | |
 | P1.4 | todo   |        | |
 | P1.5 | todo   |        | |

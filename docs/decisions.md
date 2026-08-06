@@ -49,3 +49,22 @@ so the on-disk backup was redundant. This also means `.claude/AUTONOMY.md`
 and `SPEC.md`'s "How I want you to work" section are now identical; the
 prior decision entry treating `AUTONOMY.md` as authoritative is moot going
 forward since both agree.
+
+## 2026-08-05 — shadcn/ui now generates on `@base-ui/react`, not Radix
+
+`npx shadcn@latest init -d` pulled in `@base-ui/react` as the underlying
+unstyled-primitive dependency instead of the various `@radix-ui/react-*`
+packages CLAUDE.md's stack notes implicitly assumed (shadcn's current CLI
+default preset, `base-nova`, uses Base UI). This is still "shadcn/ui" as
+approved — it's the primitive library shadcn's own generator chose, not an
+extra dependency added on top of it — so treating it as covered by the
+existing approval rather than something to add here. Also added
+`next-themes` for the light/dark/system toggle per `PLAN.md` P1.2, which
+`CLAUDE.md` already calls out as part of the shadcn baseline, not a new
+ask.
+
+Picked a single accent hue (`oklch(_ 0.16-0.18 264)`, an indigo/blue) for
+`--primary`/`--ring`/`--sidebar-primary` in both themes; everything else in
+`app/globals.css` stays on shadcn's generated neutral (zero-chroma) scale,
+per SPEC.md's "one neutral gray scale plus a single accent color" UI
+direction.
