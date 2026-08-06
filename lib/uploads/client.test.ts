@@ -154,6 +154,31 @@ describe("uploadAttachment", () => {
     expect(completeBody).toEqual({ id: baseAttachment.id });
   });
 
+  it("passes an explicit durationSeconds through to complete for a voice memo", async () => {
+    const audioAttachment = { ...baseAttachment, kind: "audio" as const, contentType: "audio/webm" };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ attachment: audioAttachment, uploadUrl: "https://example.test/put" }))
+      .mockResolvedValueOnce(
+        jsonResponse({ attachment: { ...audioAttachment, uploadStatus: "complete", durationSeconds: 42 } }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const measureImage = vi.fn();
+
+    const result = await uploadAttachment({
+      projectId: baseAttachment.projectId,
+      file: makeFile({ name: "voice-memo", type: "audio/webm" }),
+      durationSeconds: 42,
+      xhrFactory: fakeXhrFactory,
+      measureImage,
+    });
+
+    expect(measureImage).not.toHaveBeenCalled();
+    expect(result.durationSeconds).toBe(42);
+    const completeBody = JSON.parse(fetchMock.mock.calls[1][1].body);
+    expect(completeBody).toEqual({ id: audioAttachment.id, durationSeconds: 42 });
+  });
+
   it("rejects oversized files without calling fetch", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

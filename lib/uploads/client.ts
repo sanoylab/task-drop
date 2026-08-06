@@ -124,11 +124,15 @@ export const measureImageDimensions: ImageMeasurer = async (file) => {
 export async function uploadAttachment(options: {
   projectId: string;
   file: File;
+  // Voice memos (components/attachments/voice-recorder.tsx) know their exact
+  // duration from the recording timer itself, so they pass it directly
+  // rather than going through measureImage's post-hoc decode path.
+  durationSeconds?: number;
   onProgress?: (fraction: number) => void;
   xhrFactory?: XHRFactory;
   measureImage?: ImageMeasurer;
 }): Promise<AttachmentRecord> {
-  const { projectId, file, onProgress, xhrFactory, measureImage = measureImageDimensions } = options;
+  const { projectId, file, durationSeconds, onProgress, xhrFactory, measureImage = measureImageDimensions } = options;
 
   // Client-side pre-checks are UX only (fail fast, no wasted round trip) —
   // /api/uploads/presign enforces the same limits server-side regardless.
@@ -151,6 +155,10 @@ export async function uploadAttachment(options: {
 
   const dimensions = classifyAttachmentKind(contentType) === "image" ? await measureImage(file) : undefined;
 
-  const { attachment: completed } = await completeUpload({ id: attachment.id, ...dimensions });
+  const { attachment: completed } = await completeUpload({
+    id: attachment.id,
+    ...dimensions,
+    ...(durationSeconds !== undefined ? { durationSeconds } : {}),
+  });
   return completed;
 }

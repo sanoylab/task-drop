@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_VOICE_MEMO_SECONDS } from "./limits";
 
 export const presignUploadInputSchema = z.object({
   projectId: z.uuid(),
@@ -16,7 +17,7 @@ export const completeUploadInputSchema = z.object({
   id: z.uuid(),
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
-  durationSeconds: z.number().int().positive().optional(),
+  durationSeconds: z.number().int().positive().max(MAX_VOICE_MEMO_SECONDS).optional(),
 });
 
 export type CompleteUploadInput = z.infer<typeof completeUploadInputSchema>;

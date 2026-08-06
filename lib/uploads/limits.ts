@@ -5,6 +5,12 @@ import type { attachmentKindEnum } from "@/db/schema";
 // gives no separate number for images or audio.
 export const MAX_ATTACHMENT_SIZE_BYTES = 25 * 1024 * 1024;
 
+// SPEC.md's voice memo section: "Max 3 minutes enforced on both sides."
+// Client side this stops the recording at the cap (components/attachments/
+// voice-recorder.tsx); server side it's the ceiling on completeUploadInputSchema's
+// durationSeconds so a tampered request can't record a longer duration.
+export const MAX_VOICE_MEMO_SECONDS = 180;
+
 type AttachmentKind = (typeof attachmentKindEnum.enumValues)[number];
 
 export function classifyAttachmentKind(contentType: string): AttachmentKind {

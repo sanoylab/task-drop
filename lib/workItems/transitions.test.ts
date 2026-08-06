@@ -70,7 +70,7 @@ describe("transitionWorkItemStatus", () => {
   async function createTestItem() {
     const [project] = await db
       .insert(projects)
-      .values({ name: `Test ${randomUUID()}`, code: `T${randomUUID().slice(0, 2).toUpperCase()}` })
+      .values({ name: `Test ${randomUUID()}`, code: `T${randomUUID().slice(0, 8).toUpperCase()}` })
       .returning();
     createdProjectIds.push(project.id);
     return createWorkItem({ projectId: project.id, title: "Test item", type: "bug" });

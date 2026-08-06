@@ -26,7 +26,7 @@ describe("GET /api/uploads/cleanup", () => {
   async function createTestProject() {
     const [project] = await db
       .insert(projects)
-      .values({ name: `Handler Test ${randomUUID()}`, code: `T${randomUUID().slice(0, 2).toUpperCase()}` })
+      .values({ name: `Handler Test ${randomUUID()}`, code: `T${randomUUID().slice(0, 8).toUpperCase()}` })
       .returning();
     createdProjectIds.push(project.id);
     return project;

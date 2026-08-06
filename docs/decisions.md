@@ -442,3 +442,45 @@ Both bugs would have blocked P3.9/P4.8's required Playwright e2e paths later
 interact with real rendered UI instead of a JSON API — worth fixing now
 rather than letting a future session rediscover them from a harder-to-debug
 angle.
+
+## 2026-08-05 — P3.6: voice memo component
+
+`lib/uploads/audio.ts`'s `pickSupportedAudioMimeType()` is a pure function
+(candidates list + injectable `isTypeSupported` predicate) so SPEC.md's
+webm -> mp4 iOS Safari fallback is Vitest-covered directly, same reasoning
+as P3.5's `client.ts` split — no way to fake `MediaRecorder.isTypeSupported`
+existing as a real browser API inside Vitest's node environment otherwise.
+`lib/uploads/limits.ts` gained `MAX_VOICE_MEMO_SECONDS = 180`, and
+`completeUploadInputSchema`'s `durationSeconds` got a matching `.max()` —
+that's the "server side" half of "max 3 minutes enforced on both sides"
+(SPEC.md); the client half is `voice-recorder.tsx` auto-stopping its own
+timer at the same constant. `uploadAttachment()` (P3.5) gained an optional
+`durationSeconds` passthrough so voice memos can supply their exact,
+already-known recording length instead of going through image-only
+dimension measuring.
+
+`components/attachments/voice-recorder.tsx` was verified the same way as
+P3.5's paste zone — a temporary scratch route + Playwright, removed before
+this commit — except Chromium's `--use-fake-device-for-media-stream
+--use-fake-ui-for-media-stream` launch flags plus
+`context.grantPermissions(["microphone"], ...)` stand in for a real
+microphone and its permission prompt, since there's no actual mic in this
+environment. That run caught a real bug before it shipped: stopping a
+recording within under 500ms rounds `Math.round(elapsedMs / 1000)` down to
+`0`, which fails `completeUploadInputSchema`'s `durationSeconds` positive
+check and 400s the upload. Fixed by clamping elapsed time to `[1,
+MAX_VOICE_MEMO_SECONDS]` rather than leaving it unbounded on the low end —
+a tap-record-tap-stop mis-tap is a real, not hypothetical, path, and it
+should still count as "recorded 1 second," not fail silently.
+
+Also fixed 11 existing test files (`app/api/**/*.test.ts`,
+`lib/workItems/{service,shortRef,transitions}.test.ts`) sharing a
+copy-pasted `createTestProject()` helper whose random project `code` was
+only 2 hex characters (`randomUUID().slice(0, 2)`, 256 possible values) —
+`npm run verify` hit a genuine collision between two such codes mid-session
+(`unique constraint "projects_code_unique"`), confirmed not to be leftover
+unclean data from a prior run (queried Postgres directly: no orphaned `T%`
+rows). Widened every instance to 8 hex characters
+(`randomUUID().slice(0, 8)`, ~4.3 billion values) rather than patching just
+the one file that happened to fail, since the same low-entropy pattern was
+sitting in every other handler test file waiting to flake next.
