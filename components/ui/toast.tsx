@@ -25,8 +25,9 @@ export function ToastRoot({ className, ...props }: React.ComponentProps<typeof T
   return (
     <Toast.Root
       className={cn(
-        "rounded-lg border border-border bg-background p-4 shadow-lg",
-        "data-[starting-style]:translate-x-full data-[ending-style]:opacity-0",
+        "surface-highlight rounded-xl border border-border bg-popover p-4 shadow-lg backdrop-blur-xl",
+        "data-[starting-style]:translate-x-full data-[starting-style]:opacity-0",
+        "data-[ending-style]:translate-x-4 data-[ending-style]:opacity-0",
         "transition-all duration-200",
         className,
       )}

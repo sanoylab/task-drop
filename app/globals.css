@@ -7,9 +7,17 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  /* These once read `var(--font-sans)` — a self-reference that resolved to
+     nothing, so the whole app rendered in Times. The variables below come from
+     next/font in app/layout.tsx, declared on <body>.
+     `font-display` is applied deliberately, never globally to h1–h4: Fraunces
+     belongs on page titles, not on a 11px Kanban column header. */
+  --font-sans: var(--font-sans-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* Named `font-title`, not `font-display` — the latter collides conceptually
+     with the CSS font-display descriptor and reads as a mistake in markup. */
+  --font-title: var(--font-display), ui-serif, Georgia, serif;
+  --font-heading: var(--font-sans-ui), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -46,75 +54,115 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Elevation. Tinted warm (the paper hue) rather than pure black, so shadows
+     read as depth on a greige ground instead of grime. */
+  --shadow-xs: 0 1px 2px 0 rgb(46 42 32 / 0.05);
+  --shadow-sm: 0 1px 2px 0 rgb(46 42 32 / 0.05), 0 1px 3px 0 rgb(46 42 32 / 0.07);
+  --shadow-md: 0 2px 4px -2px rgb(46 42 32 / 0.07), 0 8px 20px -6px rgb(46 42 32 / 0.12);
+  --shadow-lg: 0 8px 16px -6px rgb(46 42 32 / 0.1), 0 20px 44px -14px rgb(46 42 32 / 0.2);
+
+  /* Status hues, one per work_item_status enum value. Kept as tokens so the
+     owner board and the client board stay in lockstep. */
+  --color-status-new: var(--status-new);
+  --color-status-progress: var(--status-progress);
+  --color-status-info: var(--status-info);
+  --color-status-test: var(--status-test);
+  --color-status-done: var(--status-done);
+  --color-status-declined: var(--status-declined);
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.55 0.18 264);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.55 0.18 264 / 50%);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.55 0.18 264);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.55 0.18 264 / 50%);
+  /* ATELIER — a greige paper ground, deep teal, ochre for "needs you".
+     The neutral is warm but desaturated; a cream this far toward yellow would
+     read as a template, and pure white would lose the paper feeling entirely. */
+  --background: #f6f5f1;
+  --foreground: #23231f;
+  --card: #fffefb;
+  --card-foreground: #23231f;
+  --popover: #fffefb;
+  --popover-foreground: #23231f;
+  --primary: #1d5c56;
+  --primary-foreground: #fffefb;
+  --secondary: #edebe4;
+  --secondary-foreground: #33322c;
+  --muted: #edebe4;
+  --muted-foreground: #77746a;
+  --accent: #e3ece9;
+  --accent-foreground: #16443f;
+  --destructive: #b3261e;
+  --border: #e2e0d7;
+  --input: #d8d5ca;
+  --ring: color-mix(in oklab, #1d5c56 45%, transparent);
+  --chart-1: #1d5c56;
+  --chart-2: #4a6d8c;
+  --chart-3: #47632c;
+  --chart-4: #a35d1a;
+  --chart-5: #8d5b6f;
+  --radius: 0.875rem;
+
+  /* Four board stages carry the first three; test/declined are secondary
+     states shown as chips, never as their own column. */
+  --status-new: #4a6d8c;
+  --status-progress: #1d5c56;
+  --status-info: #a35d1a;
+  --status-test: #47632c;
+  --status-done: #3f6b4a;
+  --status-declined: #8d8a80;
+
+  --sidebar: #f1efe9;
+  --sidebar-foreground: #23231f;
+  --sidebar-primary: #1d5c56;
+  --sidebar-primary-foreground: #fffefb;
+  --sidebar-accent: #e0e9e5;
+  --sidebar-accent-foreground: #16443f;
+  --sidebar-border: #e0ded4;
+  --sidebar-ring: color-mix(in oklab, #1d5c56 45%, transparent);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.72 0.16 264);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.72 0.16 264 / 50%);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.72 0.16 264);
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.72 0.16 264 / 50%);
+  /* The same paper, at night: a warm near-black rather than a cool graphite,
+     so the greige identity survives the theme switch instead of becoming a
+     different product after dark. */
+  --background: #1a1a17;
+  --foreground: #efece4;
+  --card: #222220;
+  --card-foreground: #efece4;
+  --popover: #26261f;
+  --popover-foreground: #efece4;
+  --primary: #6fb9ae;
+  --primary-foreground: #14140f;
+  --secondary: #2c2b27;
+  --secondary-foreground: #efece4;
+  --muted: #2c2b27;
+  --muted-foreground: #9c988c;
+  --accent: #2b3d3a;
+  --accent-foreground: #a9d8d0;
+  --destructive: #e5645a;
+  --border: rgb(255 255 255 / 9%);
+  --input: rgb(255 255 255 / 13%);
+  --ring: color-mix(in oklab, #6fb9ae 50%, transparent);
+  --chart-1: #6fb9ae;
+  --chart-2: #8fb2cd;
+  --chart-3: #9dbb7c;
+  --chart-4: #d99a55;
+  --chart-5: #c795a8;
+
+  --status-new: #8fb2cd;
+  --status-progress: #7fc5bb;
+  --status-info: #d99a55;
+  --status-test: #9dbb7c;
+  --status-done: #8fc0a0;
+  --status-declined: #a09c90;
+
+  --sidebar: #201f1c;
+  --sidebar-foreground: #efece4;
+  --sidebar-primary: #6fb9ae;
+  --sidebar-primary-foreground: #14140f;
+  --sidebar-accent: #2b3d3a;
+  --sidebar-accent-foreground: #a9d8d0;
+  --sidebar-border: rgb(255 255 255 / 9%);
+  --sidebar-ring: color-mix(in oklab, #6fb9ae 50%, transparent);
 }
 
 @layer base {
@@ -122,9 +170,63 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    /* font-sans lives here, not on html: next/font declares --font-geist-sans
+       on <body> (next-themes rewrites html's className, so it can't live
+       there), and a custom property is not visible to its own parent. Applied
+       to html, every var() lookup failed and the app rendered in Times. */
+    @apply bg-background font-sans text-foreground;
+    /* Two very wide, very faint washes in the palette's own hues. Invisible as
+       "a gradient" — they keep a large empty page feeling like paper. */
+    background-image:
+      radial-gradient(ellipse 80% 50% at 12% -10%, rgb(29 92 86 / 0.05), transparent),
+      radial-gradient(ellipse 60% 45% at 96% 0%, rgb(163 93 26 / 0.04), transparent);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
   }
   html {
-    @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading;
+    letter-spacing: -0.014em;
+    text-wrap: balance;
+  }
+  /* Long-form prose (descriptions, comments) reads better without orphans. */
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@layer utilities {
+  /* A hairline top highlight — the detail that makes a card look lit rather
+     than drawn. Applied to elevated surfaces only. */
+  .surface-highlight {
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.7),
+      var(--shadow-sm);
+  }
+  .dark .surface-highlight {
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / 0.05),
+      var(--shadow-sm);
+  }
+
+  /* Fraunces, at the optical size and tracking it actually wants. Used on page
+     titles and the wordmark only — never on small UI labels. */
+  .title-face {
+    font-family: var(--font-title);
+    font-optical-sizing: auto;
+    font-variation-settings: "opsz" 96;
+    letter-spacing: -0.015em;
+    font-weight: 500;
+  }
+  .scrollbar-slim {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
 }

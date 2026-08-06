@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AppShell } from "@/components/app-shell";
 import { QueryProvider } from "@/components/query-provider";
 import { Toaster } from "@/components/toaster";
 import { ToastProvider } from "@/components/ui/toast";
@@ -12,7 +13,7 @@ export default async function OwnerLayout({ children }: { children: React.ReactN
   return (
     <QueryProvider>
       <ToastProvider>
-        {children}
+        <AppShell>{children}</AppShell>
         <Toaster />
       </ToastProvider>
     </QueryProvider>
