@@ -29,7 +29,16 @@ for the loop this file supports.
 
 | Task | Status | Commit | Note |
 |------|--------|--------|------|
-| P2.1 – P2.10 | todo | | not started |
+| P2.1 | done   | PENDING | `lib/auth/credentials.ts` (Zod env schema for `OWNER_EMAIL`/`OWNER_PASSWORD_HASH`, `verifyOwnerCredentials()`) + `lib/auth/session.ts` (`jose` HS256 JWT issue/verify, 7d TTL). Used `bcryptjs` (pure JS, no native build) instead of `bcrypt`/`argon2` — see decisions log. Vitest covers session round-trip/tamper/garbage-token cases and credential accept/reject/case-insensitivity, all self-contained (stub their own env, no dependency on `.env.local`'s actual values). |
+| P2.2 | todo   |        | |
+| P2.3 | todo   |        | |
+| P2.4 | todo   |        | |
+| P2.5 | todo   |        | |
+| P2.6 | todo   |        | |
+| P2.7 | todo   |        | |
+| P2.8 | todo   |        | |
+| P2.9 | todo   |        | |
+| P2.10 | todo  |        | |
 
 ## Phase 3
 

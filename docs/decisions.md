@@ -183,3 +183,16 @@ re-running it every `verify` is harmless.
 Verified the whole chain from a stopped state (`docker compose down`,
 containers and network removed, named volumes retained) through to all
 five `verify` steps passing.
+
+## 2026-08-05 — `bcryptjs` over native `bcrypt`/`argon2` for owner password hashing (P2.1)
+
+CLAUDE.md says "bcrypt or argon2" without preferring one. Both the `bcrypt`
+and `argon2` npm packages are native addons requiring compilation, which is
+a real risk for the single owner account's login working across different
+machines/CI in an unattended, memory-less build, and on Vercel's serverless
+Node runtime. `bcryptjs` is a pure-JS bcrypt implementation with no native
+dependency — chose it for portability, satisfying the "bcrypt or argon2"
+requirement literally (it's bcrypt) while avoiding the native-build risk.
+Generated a dev-only `OWNER_PASSWORD_HASH`/`SESSION_SECRET` pair directly in
+`.env.local` (gitignored, never committed) for local testing; documented in
+`.env.example` as fields to fill in.
