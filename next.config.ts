@@ -1,24 +1,11 @@
 import type { NextConfig } from "next";
 
-// Baseline CSP. Storage (S3/MinIO/R2), ntfy, and Resend origins aren't known
-// yet — connect-src/img-src/media-src get scoped to them once Phase 3/6 wire
-// those integrations up, instead of opening this up to * now.
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "media-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
-
+// Content-Security-Policy is set per-request by middleware.ts instead of
+// here — it needs a fresh nonce on every response for Next's own inline
+// hydration/streaming scripts and next-themes' flash-prevention script to be
+// allowed under `script-src`, and static headers() output can't vary per
+// request. See docs/decisions.md for the P1.12 CSP bug this replaced.
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: CSP },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

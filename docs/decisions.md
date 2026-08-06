@@ -363,3 +363,82 @@ faith from P1.4's `mc anonymous set none`: one test fetches the redirect's
 presigned URL and checks it serves the real bytes, another strips the
 presigned query params off that same URL and checks the plain object URL
 is rejected.
+
+## 2026-08-05 — P3.5: paste/drag/drop image capture built standalone, ahead of its form
+
+There's no submit form (P4.5) or comment box (P4.6/P6.1) yet for this
+component to live inside — PLAN.md's own P3.9 note anticipates this same gap
+for the e2e test. Built it as a self-contained piece instead of waiting:
+`lib/uploads/client.ts` (pure orchestration — presign -> XHR PUT with
+progress -> measure image dimensions -> complete, no React) and
+`components/attachments/paste-capture-zone.tsx` (the paste/drag-drop/file-
+input/camera-input UI on top). The split matters for testing: this repo has
+no jsdom/React Testing Library, so `client.ts`'s state machine is Vitest-
+covered directly (mocked `fetch` + an injected fake `XMLHttpRequest` via a
+`xhrFactory` param, since Node has no real `XMLHttpRequest`), while the
+`.tsx` component was verified by actually driving it with Playwright against
+a temporary scratch route (`app/(owner)/scratch-paste-test`, removed before
+this commit) — CLAUDE.md requires checking real UI changes in a browser, and
+curl can't simulate a clipboard paste. Future consumers (P4.5's submit form,
+P4.6/P6.1's comment box) get attachment ids via `onAttached`/`onRemoved`
+callbacks and own their own submitted-id list; this component only owns the
+in-progress upload UI. Scoped to images only, matching SPEC.md's "Clipboard
+paste for images" line — non-image file attachments are P3.8's separate
+path, reusing the same `lib/uploads/client.ts` orchestrator.
+
+Removing an attachment from this component's list only drops it from local
+UI state; it does not delete the underlying (already-`complete`) row server
+side. There's no attachment-delete endpoint in SPEC.md/PLAN.md, and the
+stale-upload cleanup job (P3.3) only reaps rows still `pending` — so an
+attachment a client uploads, then removes, then never submits stays orphaned
+indefinitely. Not fixing now since no delete endpoint exists to call; noted
+here as a real gap future work (or the P4.5 submit form) should close.
+
+## 2026-08-05 — P3.5 fallout: fixed a live CSP bug blocking every page's hydration, and browser -> storage uploads
+
+Manually driving the new component in a real browser (via Playwright against
+`npm run build && npm run start`, not just curl) surfaced two bugs in code
+already on `main`, neither specific to this task:
+
+1. **`script-src 'self'` with no nonce/hash blocked hydration on every
+   page.** Next's App Router streams inline `<script>` tags for RSC
+   flight-data pushes, and `next-themes` injects an inline flash-prevention
+   script — both blocked outright, so no page ever finished hydrating under
+   `next start`. P1.12's verification only checked curl/headers, never a
+   real browser executing the page's JS, so this had been silently broken
+   since Phase 1. Fixed the standard documented way: `middleware.ts`
+   generates a per-request nonce, threads it to Server Components via an
+   `x-nonce` request header (read in `app/layout.tsx`, passed to
+   `ThemeProvider`'s `nonce` prop) and into `script-src` as
+   `'nonce-<value>' 'strict-dynamic'` on the response. `next.config.ts`'s
+   static `headers()` can't vary per request, so the CSP header moved out of
+   it entirely into `middleware.ts`; the other security headers (unrelated to
+   this) stayed put.
+2. **`connect-src 'self'` blocked the presigned PUT to MinIO.** CLAUDE.md's
+   whole point for uploads is bytes going browser -> object storage directly,
+   which is a cross-origin `fetch`/XHR from the app's own origin — `connect-
+   src 'self'` can't allow that by construction. Needs the storage origin in
+   `connect-src`, computed from an env var so it stays provider-agnostic.
+   Tried reading `S3_ENDPOINT` directly in `middleware.ts` first: it silently
+   evaluated to `undefined` at runtime because Edge Middleware only inlines
+   `NEXT_PUBLIC_`-prefixed vars into its bundle (confirmed by grepping the
+   compiled `.next/server/middleware-manifest.json`/edge chunk — plain
+   `S3_ENDPOINT` never appears in either). Also tried `export const config =
+   { runtime: "nodejs" }` to sidestep the Edge inlining rule entirely; under
+   this repo's Next 15.5.22 + Turbopack combination the build silently
+   dropped the middleware altogether (no "Middleware" line in `next build`'s
+   route table, no error) rather than switching runtimes, so abandoned that
+   route rather than debug a toolchain-version edge case further. Landed on
+   duplicating the value under `NEXT_PUBLIC_S3_ENDPOINT` (documented in
+   `.env.example`/`.env.local`) — not a secret leak, since the browser
+   already receives this exact origin in every presigned URL it's handed.
+   Assumes path-style requests (this repo's documented default,
+   `S3_FORCE_PATH_STYLE=true`), so every object URL shares one origin; a
+   virtual-hosted-style (subdomain-per-bucket) provider would need a wildcard
+   instead if that default ever changes.
+
+Both bugs would have blocked P3.9/P4.8's required Playwright e2e paths later
+(anonymous submit, access-link revocation) the moment those tests tried to
+interact with real rendered UI instead of a JSON API — worth fixing now
+rather than letting a future session rediscover them from a harder-to-debug
+angle.
