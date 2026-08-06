@@ -11,6 +11,33 @@ export async function listAccessLinks(projectId: string) {
   });
 }
 
+export async function getAccessLinkById(id: string) {
+  return db.query.projectAccessLinks.findFirst({ where: eq(projectAccessLinks.id, id) });
+}
+
+// Shared by requireProjectAccess (re-checked on every request, not just at
+// cookie-issue time — a JWT can't reflect a revocation that happens later)
+// and resolveAccessLinkByToken (the /p/{token} entry point).
+export function isAccessLinkValid(link: { revokedAt: Date | null; expiresAt: Date | null }): boolean {
+  if (link.revokedAt) return false;
+  if (link.expiresAt && link.expiresAt.getTime() < Date.now()) return false;
+  return true;
+}
+
+// SPEC.md's /p/{token} entry: "404 on invalid/revoked/expired token." Looks
+// up by tokenHash (never the raw token, which is never persisted) and
+// applies the same validity check requireProjectAccess uses.
+export async function resolveAccessLinkByToken(rawToken: string) {
+  const tokenHash = hashAccessToken(rawToken);
+  const link = await db.query.projectAccessLinks.findFirst({ where: eq(projectAccessLinks.tokenHash, tokenHash) });
+  if (!link || !isAccessLinkValid(link)) return null;
+  return link;
+}
+
+export async function markAccessLinkUsed(id: string) {
+  await db.update(projectAccessLinks).set({ lastUsedAt: new Date() }).where(eq(projectAccessLinks.id, id));
+}
+
 // Returns the raw token alongside the row — the only moment it's ever
 // available. The caller must show it to the owner immediately; it's
 // unrecoverable afterwards since only tokenHash is persisted.

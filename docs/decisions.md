@@ -599,3 +599,44 @@ is shown exactly once, right after creation (`POST` returns it alongside
 the row) — it's never retrievable again since only `tokenHash` is
 persisted, so the page displays it in a "share this now" box that disappears
 the moment the owner navigates away or creates another link.
+
+## 2026-08-05 — P4.2: /p/{token} sets its cookie via a sibling route, not middleware
+
+Server Components can't set cookies — only Route Handlers, Server Actions,
+and Middleware can. CLAUDE.md's directory layout fixes the client entry
+point at `/p/[token]` as a page, and that URL needs to stay stable and
+bookmarkable (SPEC.md's client flow assumes the client revisits the same
+link later). Considered doing the cookie-set in `middleware.ts` (already
+extended once this build for the CSP nonce), but `resolveAccessLinkByToken`
+needs a real Postgres query via `postgres.js`, which needs Node's TCP
+sockets — not available on Next's default Edge Middleware runtime. P3.5's
+CSP work already hit `runtime: "nodejs"` silently getting dropped by this
+repo's Next 15.5.22 + Turbopack combination when applied to the top-level
+`middleware.ts`; not confident enough in that combination to build a
+security-relevant path on it.
+
+Landed on the standard alternative instead: `/p/[token]/page.tsx` resolves
+the token itself on every visit (a plain DB read, no cookie needed for
+this part) and decides 404 vs. proceed *before* touching cookies at all,
+covering SPEC.md's "404 on invalid/revoked/expired token" acceptance line
+independent of whatever's currently in the browser's cookie jar. If the
+existing client cookie doesn't already match this exact access link, it
+`redirect()`s to a sibling `/p/[token]/enter` Route Handler, which
+re-resolves the token (defense in depth against the token being revoked in
+the gap between the two checks), sets the httpOnly cookie via
+`NextResponse.cookies.set()`, and redirects straight back — landing on the
+same stable `/p/{token}` URL either way. Every subsequent visit already has
+a matching cookie and skips the `/enter` hop entirely. Verified with a real
+anonymous (cookie-less) Playwright context end to end: first visit bounces
+through `/enter` and lands with a real httpOnly cookie set, a second visit
+goes straight through with no bounce, an unknown token 404s, and — the
+literal acceptance line from SPEC.md — revoking the link via the owner API
+mid-session makes the very next request to that same URL 404.
+
+`requireProjectAccess`'s client branch (stubbed since P2.8) is now fully
+live: it reads the client cookie, but re-fetches the access link's
+`revokedAt`/`expiresAt` from the DB on every single call rather than
+trusting anything baked into the JWT — the JWT only ever carries an opaque
+`accessLinkId`, so a link revoked after a client's cookie was already issued
+stops granting access on its very next API call, not just its next `/p/`
+page load.

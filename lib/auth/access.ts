@@ -1,4 +1,5 @@
-import { getOwnerSession } from "./session";
+import { getAccessLinkById, isAccessLinkValid } from "@/lib/accessLinks/service";
+import { getClientSession, getOwnerSession } from "./session";
 
 // Single enforcement point for project access — every client-facing Route
 // Handler and Server Component must call this first, never re-derive access
@@ -14,9 +15,17 @@ export async function requireProjectAccess(projectId: string): Promise<ProjectAc
   }
 
   // Client access via a per-project share-link cookie (projectAccessLinks,
-  // /p/{token}) lands in Phase 4 (P4.1/P4.2) — this contract (signature,
-  // return shape) is final now so every call site is already wired to it;
-  // Phase 4 only has to fill in this branch.
-  void projectId;
-  return null;
+  // /p/{token}, set by P4.2's entry route). The cookie only carries an
+  // accessLinkId — revoked/expired is re-checked against the DB on every
+  // call here, not trusted from the JWT's issue-time state, so a link
+  // revoked after a client's cookie was set stops working immediately.
+  const clientSession = await getClientSession();
+  if (!clientSession) return null;
+
+  const accessLink = await getAccessLinkById(clientSession.accessLinkId);
+  if (!accessLink) return null;
+  if (accessLink.projectId !== projectId) return null;
+  if (!isAccessLinkValid(accessLink)) return null;
+
+  return { role: "client", accessLinkId: accessLink.id, canViewAllItems: accessLink.canViewAllItems };
 }

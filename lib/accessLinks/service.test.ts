@@ -4,7 +4,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { projectAccessLinks, projects } from "@/db/schema";
 import { db } from "@/lib/db/client";
 import { hashAccessToken } from "./token";
-import { createAccessLink, listAccessLinks, revokeAccessLink } from "./service";
+import {
+  createAccessLink,
+  getAccessLinkById,
+  isAccessLinkValid,
+  listAccessLinks,
+  markAccessLinkUsed,
+  resolveAccessLinkByToken,
+  revokeAccessLink,
+} from "./service";
 
 describe("access link service", () => {
   const createdProjectIds: string[] = [];
@@ -65,5 +73,74 @@ describe("access link service", () => {
   it("returns undefined when revoking a nonexistent access link", async () => {
     const revoked = await revokeAccessLink(randomUUID());
     expect(revoked).toBeUndefined();
+  });
+
+  it("getAccessLinkById returns the row, or undefined for a nonexistent id", async () => {
+    const project = await createTestProject();
+    const { accessLink } = await createAccessLink({ projectId: project.id });
+
+    expect((await getAccessLinkById(accessLink.id))?.id).toBe(accessLink.id);
+    expect(await getAccessLinkById(randomUUID())).toBeUndefined();
+  });
+
+  describe("isAccessLinkValid", () => {
+    it("is valid with no revokedAt/expiresAt", () => {
+      expect(isAccessLinkValid({ revokedAt: null, expiresAt: null })).toBe(true);
+    });
+
+    it("is invalid once revoked", () => {
+      expect(isAccessLinkValid({ revokedAt: new Date(), expiresAt: null })).toBe(false);
+    });
+
+    it("is invalid once past its expiry", () => {
+      expect(isAccessLinkValid({ revokedAt: null, expiresAt: new Date(Date.now() - 1000) })).toBe(false);
+    });
+
+    it("is valid before its expiry", () => {
+      expect(isAccessLinkValid({ revokedAt: null, expiresAt: new Date(Date.now() + 1000 * 60) })).toBe(true);
+    });
+  });
+
+  describe("resolveAccessLinkByToken", () => {
+    it("resolves a valid token to its access link row", async () => {
+      const project = await createTestProject();
+      const { accessLink, token } = await createAccessLink({ projectId: project.id });
+
+      const resolved = await resolveAccessLinkByToken(token);
+      expect(resolved?.id).toBe(accessLink.id);
+    });
+
+    it("returns null for an unknown token", async () => {
+      expect(await resolveAccessLinkByToken("nonexistent-token")).toBeNull();
+    });
+
+    it("returns null for a revoked token", async () => {
+      const project = await createTestProject();
+      const { accessLink, token } = await createAccessLink({ projectId: project.id });
+      await revokeAccessLink(accessLink.id);
+
+      expect(await resolveAccessLinkByToken(token)).toBeNull();
+    });
+
+    it("returns null for an expired token", async () => {
+      const project = await createTestProject();
+      const { accessLink, token } = await createAccessLink({ projectId: project.id });
+      await db
+        .update(projectAccessLinks)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(projectAccessLinks.id, accessLink.id));
+
+      expect(await resolveAccessLinkByToken(token)).toBeNull();
+    });
+  });
+
+  it("markAccessLinkUsed sets lastUsedAt", async () => {
+    const project = await createTestProject();
+    const { accessLink } = await createAccessLink({ projectId: project.id });
+    expect(accessLink.lastUsedAt).toBeNull();
+
+    await markAccessLinkUsed(accessLink.id);
+    const updated = await getAccessLinkById(accessLink.id);
+    expect(updated?.lastUsedAt).not.toBeNull();
   });
 });

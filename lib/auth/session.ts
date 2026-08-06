@@ -48,3 +48,46 @@ export async function getOwnerSession(): Promise<OwnerSession | null> {
   if (!token) return null;
   return verifyOwnerSessionToken(token);
 }
+
+export const CLIENT_SESSION_COOKIE = "td_client_session";
+// Long-lived on purpose — unlike the owner's JWT, this token carries no
+// authority by itself beyond an opaque accessLinkId. requireProjectAccess
+// re-checks revoked/expired against the DB on every call (P4.2's decisions
+// log), so an old cookie for a since-revoked link stops working immediately
+// regardless of its own TTL; there's no security reason to force clients to
+// re-visit /p/{token} more often than this.
+const CLIENT_SESSION_TTL = "30d";
+
+export const CLIENT_SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+};
+
+export type ClientSession = { accessLinkId: string };
+
+export async function issueClientSessionToken(accessLinkId: string): Promise<string> {
+  return new SignJWT({ role: "client", accessLinkId })
+    .setProtectedHeader({ alg: ALG })
+    .setIssuedAt()
+    .setExpirationTime(CLIENT_SESSION_TTL)
+    .sign(getSecretKey());
+}
+
+export async function verifyClientSessionToken(token: string): Promise<ClientSession | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecretKey(), { algorithms: [ALG] });
+    if (payload.role !== "client" || typeof payload.accessLinkId !== "string") return null;
+    return { accessLinkId: payload.accessLinkId };
+  } catch {
+    return null;
+  }
+}
+
+export async function getClientSession(): Promise<ClientSession | null> {
+  const store = await cookies();
+  const token = store.get(CLIENT_SESSION_COOKIE)?.value;
+  if (!token) return null;
+  return verifyClientSessionToken(token);
+}
