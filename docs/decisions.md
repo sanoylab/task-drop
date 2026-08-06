@@ -733,3 +733,20 @@ attachments ended up with the new item's `work_item_id`. This is the same
 "screenshot + voice memo in under 30 seconds" path SPEC.md lists as an
 acceptance criterion, now real end to end (P3.9's deferred e2e test can
 finally be written against it).
+
+## 2026-08-05 — P3.9 completed now that P4.5 shipped the real submit form
+
+Picking this back up per the P3.9-deferral entry above. `e2e/anonymous-
+submit.spec.ts` drives the real app end to end rather than reaching into
+the DB: logs in as owner through the actual `/api/auth/login` (using the
+dev-only password documented in `.env.local`'s comment,
+`OWNER_PASSWORD_HASH`'s plaintext), creates a project and access link
+through the real owner API, then opens a brand-new, cookie-less browser
+context — a genuinely separate `BrowserContext`, not just clearing
+cookies — to act as the anonymous client: visits `/p/{token}`, enters
+name/email, clicks through to the submit form, pastes a synthetic
+screenshot via a `ClipboardEvent` (real OS clipboard access isn't scriptable
+headlessly), submits, and asserts the confirmation screen shows a real
+`shortRef` and the new item appears back on the board. This is SPEC.md's
+first required critical path ("anonymous submit with an attachment"),
+satisfied for real rather than against a stub.
