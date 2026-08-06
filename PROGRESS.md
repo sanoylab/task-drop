@@ -14,7 +14,7 @@ for the loop this file supports.
 |------|--------|--------|------|
 | P1.1 | done   | cc2bef6 | Node/npm were missing from the box; installed via `brew install node@22` (prior session). Scaffolded via `create-next-app@15` (pinned major per approved stack — latest defaults to Next 16) into a temp dir and merged in, since create-next-app refuses to run in a non-empty directory. Directory layout from CLAUDE.md created. `npm run lint` and `npm run build` (turbopack) both pass. |
 | P1.2 | done   | PENDING | shadcn/ui init (`base-nova` preset -> `@base-ui/react`, see decisions log), `lucide-react`, `next-themes` wired via `components/theme-provider.tsx` + `components/theme-toggle.tsx`, `class="dark"` strategy, system default. Single indigo accent hue set in `app/globals.css` on top of shadcn's neutral scale. Verified light/dark render via `npm run dev` + curl smoke test. |
-| P1.3 | todo   |        | |
+| P1.3 | done   | PENDING | TS strict mode was already on from the scaffold. Added `typecheck` (`tsc --noEmit`) and `test` (`vitest run`) scripts, `vitest.config.mts` (node environment), one smoke test on shadcn's `cn()` helper in `lib/utils.test.ts`. Moved the `shadcn` CLI package to devDependencies (it landed in `dependencies` from `shadcn init`, but it's build-time only). |
 | P1.4 | todo   |        | |
 | P1.5 | todo   |        | |
 | P1.6 | todo   |        | |
