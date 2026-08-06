@@ -1,0 +1,62 @@
+# PROGRESS.md — TaskDrop
+
+Status values: `todo`, `doing`, `done`, `blocked`. Update this file after
+every single task, before starting the next one. See `.claude/AUTONOMY.md`
+for the loop this file supports.
+
+## Needs review
+
+(nothing yet)
+
+## Phase 1
+
+| Task | Status | Commit | Note |
+|------|--------|--------|------|
+| P1.1 | doing  |        | Node/npm were missing from the box; installed via `brew install node@22`. Scaffolding Next.js now. |
+| P1.2 | todo   |        | |
+| P1.3 | todo   |        | |
+| P1.4 | todo   |        | |
+| P1.5 | todo   |        | |
+| P1.6 | todo   |        | |
+| P1.7 | todo   |        | |
+| P1.8 | todo   |        | |
+| P1.9 | todo   |        | |
+| P1.10 | todo  |        | |
+| P1.11 | todo  |        | |
+| P1.12 | todo  |        | |
+
+## Phase 2
+
+| Task | Status | Commit | Note |
+|------|--------|--------|------|
+| P2.1 – P2.10 | todo | | not started |
+
+## Phase 3
+
+| Task | Status | Commit | Note |
+|------|--------|--------|------|
+| P3.1 – P3.9 | todo | | not started |
+
+## Phase 4
+
+| Task | Status | Commit | Note |
+|------|--------|--------|------|
+| P4.1 – P4.8 | todo | | not started |
+
+## Phase 5
+
+| Task | Status | Commit | Note |
+|------|--------|--------|------|
+| P5.1 – P5.6 | todo | | not started |
+
+## Phase 6
+
+| Task | Status | Commit | Note |
+|------|--------|--------|------|
+| P6.1 – P6.5 | todo | | not started |
+
+## Phase 7
+
+| Task | Status | Commit | Note |
+|------|--------|--------|------|
+| P7.1 – P7.2 | todo | | not started |
