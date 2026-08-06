@@ -640,3 +640,29 @@ trusting anything baked into the JWT — the JWT only ever carries an opaque
 `accessLinkId`, so a link revoked after a client's cookie was already issued
 stops granting access on its very next API call, not just its next `/p/`
 page load.
+
+## 2026-08-05 — P4.3: identity value can't be a render-prop across the Server/Client boundary
+
+First attempt at `IdentityGate` took `children: (identity: ClientIdentity) =>
+ReactNode` — a render-prop so content inside the gate could use the
+captured name/email without a second lookup. Broke immediately in a real
+browser (manual verification caught it; `next build`/`typecheck` don't,
+since the render-prop is perfectly valid React/TypeScript) with "Functions
+cannot be passed directly to Client Components" — `app/(client)/p/[token]/
+page.tsx` is a Server Component, `IdentityGate` is a Client Component
+(`"use client"`, since it needs `useState`/localStorage), and a function
+literal isn't serializable across that boundary the way a plain
+already-rendered `ReactNode` is.
+
+Fixed by pulling the shared "read/write localStorage" logic into
+`lib/client/use-client-identity.ts`'s `useClientIdentity()` hook and having
+both `IdentityGate` (to decide whether to show the capture form) and any
+downstream content that needs the value (e.g. `components/client/
+welcome-line.tsx`) call the hook independently, each doing their own
+localStorage read, rather than threading the value through props. `children`
+on `IdentityGate` is now a plain `ReactNode` the Server Component passes
+in normally. Calling `useClientIdentity()` twice per page is negligible —
+it's a synchronous `localStorage.getItem` behind a stable key, not a network
+call — and it sidesteps the serialization boundary entirely instead of
+reaching for Context (which would still need a Client Component wrapper
+around anything that reads it).

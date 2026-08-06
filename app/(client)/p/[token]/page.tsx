@@ -1,4 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import { IdentityGate } from "@/components/client/identity-gate";
+import { WelcomeLine } from "@/components/client/welcome-line";
 import { resolveAccessLinkByToken } from "@/lib/accessLinks/service";
 import { getClientSession } from "@/lib/auth/session";
 import { getProject } from "@/lib/projects/service";
@@ -22,11 +24,12 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
   if (!project) notFound();
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 p-8">
-      <h1 className="text-xl font-semibold">{project.name}</h1>
-      <p className="text-sm text-muted-foreground">
-        You have access to this project. The report form and item list land in P4.4.
-      </p>
-    </div>
+    <IdentityGate>
+      <div className="mx-auto max-w-xl space-y-4 p-8">
+        <h1 className="text-xl font-semibold">{project.name}</h1>
+        <WelcomeLine />
+        <p className="text-sm text-muted-foreground">The report form and item list land in P4.4.</p>
+      </div>
+    </IdentityGate>
   );
 }
