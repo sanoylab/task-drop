@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { AttachmentView } from "@/components/client/attachment-view";
+import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { CommentThread } from "@/components/client/comment-thread";
 import { IdentityGate } from "@/components/client/identity-gate";
 import { WelcomeLine } from "@/components/client/welcome-line";
@@ -59,13 +59,7 @@ export default async function ClientItemDetailPage({
 
         {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
 
-        {itemAttachments.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {itemAttachments.map((attachment) => (
-              <AttachmentView key={attachment.id} attachment={attachment} />
-            ))}
-          </div>
-        )}
+        {itemAttachments.length > 0 && <AttachmentGallery attachments={itemAttachments} />}
 
         <CommentThread
           projectId={project.id}

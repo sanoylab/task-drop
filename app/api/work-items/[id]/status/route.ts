@@ -19,7 +19,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   try {
-    const workItem = await transitionWorkItemStatus(id, parsed.data.status, session.email);
+    // "Owner", not session.email — SPEC.md's access model has exactly one
+    // owner (env-var credentials, no user table), so the raw login email
+    // carries no distinguishing information a client should see in the
+    // activity timeline.
+    const workItem = await transitionWorkItemStatus(id, parsed.data.status, "Owner");
     if (!workItem) return apiError(404, "Work item not found.");
     return NextResponse.json({ workItem });
   } catch (error) {

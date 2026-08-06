@@ -121,7 +121,7 @@ export function FileAttachmentZone({ projectId, onAttached, onRemoved, className
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="icon"
                 onClick={() => removeItem(item.localId)}
                 aria-label={`Remove ${item.fileName}`}
               >

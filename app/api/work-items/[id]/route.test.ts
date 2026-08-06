@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cookieStore } from "@/lib/test-support/cookie-store";
 import { db } from "@/lib/db/client";
-import { projects, workItems, workItemSearch } from "@/db/schema";
+import { attachments, comments, projects, workItems, workItemSearch } from "@/db/schema";
 import { createWorkItem } from "@/lib/workItems/service";
 
 vi.mock("next/headers", () => ({
@@ -29,8 +29,10 @@ describe("/api/work-items/[id]", () => {
     while (createdProjectIds.length) {
       const id = createdProjectIds.pop();
       if (!id) continue;
+      await db.delete(attachments).where(eq(attachments.projectId, id));
       const items = await db.select({ id: workItems.id }).from(workItems).where(eq(workItems.projectId, id));
       for (const item of items) {
+        await db.delete(comments).where(eq(comments.workItemId, item.id));
         await db.delete(workItemSearch).where(eq(workItemSearch.workItemId, item.id));
       }
       await db.delete(workItems).where(eq(workItems.projectId, id));
@@ -72,6 +74,46 @@ describe("/api/work-items/[id]", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.workItem.id).toBe(item.id);
+  });
+
+  it("GET includes the item's own attachments but excludes comment attachments", async () => {
+    await signInAsOwner();
+    const item = await createTestItem();
+    const [ownAttachment] = await db
+      .insert(attachments)
+      .values({
+        projectId: item.projectId,
+        workItemId: item.id,
+        kind: "image",
+        fileName: "screenshot.png",
+        contentType: "image/png",
+        sizeBytes: 10,
+        storageKey: randomUUID(),
+        uploadStatus: "complete",
+      })
+      .returning();
+    const [comment] = await db
+      .insert(comments)
+      .values({ workItemId: item.id, authorName: "Owner", authorType: "owner", body: "hi" })
+      .returning();
+    await db.insert(attachments).values({
+      projectId: item.projectId,
+      workItemId: item.id,
+      commentId: comment.id,
+      kind: "image",
+      fileName: "comment-screenshot.png",
+      contentType: "image/png",
+      sizeBytes: 10,
+      storageKey: randomUUID(),
+      uploadStatus: "complete",
+    });
+
+    const response = await GET(new Request("http://localhost"), {
+      params: Promise.resolve({ id: item.id }),
+    });
+
+    const body = await response.json();
+    expect(body.attachments.map((a: { id: string }) => a.id)).toEqual([ownAttachment.id]);
   });
 
   it("PATCH updates fields without touching status", async () => {

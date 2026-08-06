@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { IdentityGate } from "@/components/client/identity-gate";
 import { WelcomeLine } from "@/components/client/welcome-line";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { resolveClientEntry } from "@/lib/accessLinks/entry";
 import { cn } from "@/lib/utils";
@@ -20,9 +21,12 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
   return (
     <IdentityGate>
       <div className="mx-auto max-w-xl space-y-6 p-8 text-base">
-        <div>
-          <h1 className="text-2xl font-semibold">{project.name}</h1>
-          <WelcomeLine />
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold">{project.name}</h1>
+            <WelcomeLine />
+          </div>
+          <ThemeToggle />
         </div>
 
         <Button size="lg" render={<Link href={`/p/${token}/new`} />}>

@@ -10,6 +10,10 @@ type AttachmentViewProps = {
     transcriptStatus: string;
     transcriptText: string | null;
   };
+  // Set by AttachmentGallery for image attachments so a click opens the
+  // in-app lightbox instead of the browser's own new-tab image view (P6.5).
+  // Left undefined for a lone AttachmentView with no sibling gallery.
+  onOpenImage?: () => void;
 };
 
 // Read-only rendering of an already-uploaded attachment (item detail /
@@ -17,18 +21,30 @@ type AttachmentViewProps = {
 // which only ever render an in-progress upload's local blob preview.
 // downloadHref is the P3.4 route: a 307 to a fresh presigned GET, so <img>/
 // <audio> transparently follow it to the real (private) object bytes.
-export function AttachmentView({ attachment }: AttachmentViewProps) {
+export function AttachmentView({ attachment, onOpenImage }: AttachmentViewProps) {
   const downloadHref = `/api/attachments/${attachment.id}/download`;
 
   if (attachment.kind === "image") {
+    const thumbnail = (
+      // eslint-disable-next-line @next/next/no-img-element -- redirects to a private, presigned object URL; next/image can't proxy that
+      <img
+        src={downloadHref}
+        alt={attachment.fileName}
+        className="size-24 rounded-lg border border-border object-cover"
+      />
+    );
+
+    if (onOpenImage) {
+      return (
+        <button type="button" onClick={onOpenImage} className="block" aria-label={`View ${attachment.fileName}`}>
+          {thumbnail}
+        </button>
+      );
+    }
+
     return (
       <a href={downloadHref} target="_blank" rel="noreferrer" className="block">
-        {/* eslint-disable-next-line @next/next/no-img-element -- redirects to a private, presigned object URL; next/image can't proxy that */}
-        <img
-          src={downloadHref}
-          alt={attachment.fileName}
-          className="size-24 rounded-lg border border-border object-cover"
-        />
+        {thumbnail}
       </a>
     );
   }

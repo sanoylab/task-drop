@@ -247,10 +247,10 @@ export function VoiceRecorder({ projectId, onAttached, onRemoved, className }: V
           <audio controls src={previewUrl} className="h-8 flex-1" />
           {status === "uploading" && <ProgressRing progress={progress} size={24} />}
           {status === "done" && <Check className="size-4 shrink-0 text-primary" aria-label="Uploaded" />}
-          <Button type="button" variant="ghost" size="icon-sm" onClick={reRecord} aria-label="Re-record">
+          <Button type="button" variant="ghost" size="icon" onClick={reRecord} aria-label="Re-record">
             <RotateCcw className="size-4" />
           </Button>
-          <Button type="button" variant="ghost" size="icon-sm" onClick={discard} aria-label="Discard voice memo">
+          <Button type="button" variant="ghost" size="icon" onClick={discard} aria-label="Discard voice memo">
             <Trash2 className="size-4" />
           </Button>
         </div>

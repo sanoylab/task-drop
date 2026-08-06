@@ -62,8 +62,12 @@ export function useChangeWorkItemStatus() {
         },
       });
     },
-    onSettled: () => {
+    onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: ["work-items"] });
+      // The item detail panel's own timeline (activity events) is a
+      // separate query, keyed by id — without this it kept showing the
+      // pre-change activity list until the panel was closed and reopened.
+      queryClient.invalidateQueries({ queryKey: ["work-item-detail", variables.id] });
     },
   });
 }

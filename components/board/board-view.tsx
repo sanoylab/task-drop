@@ -6,6 +6,7 @@ import { ItemDetailPanel } from "@/components/board/item-detail-panel";
 import { KanbanBoard } from "@/components/board/kanban-board";
 import { QuickAddItemDialog } from "@/components/board/quick-add-item-dialog";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useBulkChangeStatus } from "@/lib/board/useBulkChangeStatus";
 import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
@@ -230,9 +231,28 @@ export function BoardView({ projects }: { projects: Project[] }) {
         </div>
       </div>
 
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {isLoading && (
+        <div className="flex gap-4" aria-label="Loading board">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="w-64 shrink-0 space-y-2">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-20 w-full" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          ))}
+        </div>
+      )}
       {isError && <p className="text-sm text-destructive">Could not load the board.</p>}
-      {items && items.length === 0 && <p className="text-sm text-muted-foreground">No items match these filters.</p>}
+      {items && items.length === 0 && (
+        <div className="space-y-2 text-sm text-muted-foreground">
+          <p>No items match these filters.</p>
+          {Object.keys(filters).length > 0 && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setFilters({})}>
+              Clear filters
+            </Button>
+          )}
+        </div>
+      )}
 
       {items && items.length > 0 && view === "kanban" && (
         <KanbanBoard

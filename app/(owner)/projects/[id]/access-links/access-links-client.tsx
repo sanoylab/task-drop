@@ -105,7 +105,7 @@ export function AccessLinksClient({ projectId, initialAccessLinks }: AccessLinks
       </form>
 
       {initialAccessLinks.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No access links yet.</p>
+        <p className="text-sm text-muted-foreground">No access links yet. Create one above.</p>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {initialAccessLinks.map((link) => (

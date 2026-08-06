@@ -75,6 +75,22 @@ describe("POST /api/work-items/[id]/status", () => {
     expect(body.workItem.status).toBe("in_progress");
   });
 
+  // P6.5: activity events used to store the owner's raw session email as
+  // actor, which a client could see in the interleaved timeline. There is
+  // only ever one owner (env-var credentials, no user table), so the label
+  // is a fixed "Owner" rather than whatever email happens to be signed in.
+  it("records the activity event's actor as 'Owner', not the session email", async () => {
+    await signInAsOwner();
+    const item = await createTestItem();
+    await POST(statusRequest("in_progress"), { params: Promise.resolve({ id: item.id }) });
+
+    const [event] = await db
+      .select()
+      .from(activityEvents)
+      .where(eq(activityEvents.workItemId, item.id));
+    expect(event.actor).toBe("Owner");
+  });
+
   it("returns 400 for an invalid self-transition", async () => {
     await signInAsOwner();
     const item = await createTestItem();

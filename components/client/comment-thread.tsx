@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AttachmentView } from "@/components/client/attachment-view";
+import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { FileAttachmentZone } from "@/components/attachments/file-attachment-zone";
 import { PasteCaptureZone } from "@/components/attachments/paste-capture-zone";
 import { VoiceRecorder } from "@/components/attachments/voice-recorder";
@@ -94,13 +94,7 @@ export function CommentThread({ projectId, workItemId, comments, activityEvents 
                   <span className="text-sm text-muted-foreground">{new Date(entry.createdAt).toLocaleString()}</span>
                 </div>
                 <p className="whitespace-pre-wrap">{entry.body}</p>
-                {entry.attachments.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {entry.attachments.map((attachment) => (
-                      <AttachmentView key={attachment.id} attachment={attachment} />
-                    ))}
-                  </div>
-                )}
+                {entry.attachments.length > 0 && <AttachmentGallery attachments={entry.attachments} />}
               </li>
             ),
           )}

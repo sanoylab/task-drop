@@ -1213,3 +1213,90 @@ downloaded CSV correctly double-quotes the title, both files list the
 attachment as `/api/attachments/{id}/download`, and re-filtering to an
 empty result set downloads a header-only CSV / the "no items" markdown
 fallback instead of stale data.
+
+## 2026-08-06 — P6.5: polish pass (empty states, skeletons, dark mode toggle, lightbox, activity actor bug, two real bugs found along the way)
+
+Six independent fixes, scoped to SPEC.md's literal P6.5 checklist plus the
+pre-existing "activity shows raw owner email" gap flagged in P6.1's row:
+
+**Activity actor.** `app/api/work-items/{id}/status/route.ts` was passing
+`session.email` (the owner's raw login email) as `transitionWorkItemStatus`'s
+`actor` argument, which `describeActivityEvent` interpolates verbatim into
+the client-visible timeline. Fixed at the single write site (grepped: it's
+the only caller) — passes the literal `"Owner"` instead. SPEC.md's access
+model has exactly one owner with no user table, so there's no real identity
+being lost, and every other `describeActivityEvent` call site already
+treats `actor` as an arbitrary display label, not an email.
+
+**Empty states.** Audited every list/board/panel that can render nothing.
+Most already have their form/CTA rendered directly above/below the empty
+message (projects page, access links, comment thread) — matched that same
+"Create one above" phrasing onto access-links' empty state for parity. The
+one genuinely bare empty state was the board's filtered-empty view ("No
+items match these filters.") with no way back to an unfiltered board short
+of manually resetting every dropdown — added a "Clear filters" button,
+shown only when a filter is actually active.
+
+**Loading skeletons.** No skeleton component existed anywhere in the repo
+(confirmed: no shadcn skeleton primitive installed, `grep -ri skeleton`
+returned nothing). Added the standard shadcn `components/ui/skeleton.tsx`
+and swapped it in for the plain "Loading…" text on the two spots that hide
+real layout shift the most: the board (kanban-column-shaped skeleton) and
+the item detail panel (field-shaped skeleton).
+
+**Dark mode toggle.** `components/theme-toggle.tsx` already existed and
+worked but was only rendered on the marketing root page — SPEC.md's
+"manual toggle" line had no owner- or client-reachable UI at all. Added it
+to the board and projects page headers (owner) and the client entry page
+header (`/p/{token}`) — theme choice persists via `next-themes`'
+localStorage regardless of which page has the toggle, so one placement per
+section is enough; it doesn't need to be on every single page.
+
+**Lightbox.** New `components/attachments/image-lightbox.tsx` (fixed
+overlay, same idiom as this repo's other custom modals — no dialog library
+in the stack) plus `components/attachments/attachment-gallery.tsx`, which
+groups one list of attachments (an item's own submission, or one comment's)
+into a shared gallery so arrow-key nav is scoped to whichever images were
+rendered together. `AttachmentView` gained an optional `onOpenImage` prop:
+when set, an image thumbnail becomes a `<button>` opening the lightbox
+instead of the plain `<a target="_blank">` it used before. Real bug found
+and fixed while wiring this up: the lightbox's own Escape/Arrow-key
+`document` listener and the surrounding `item-detail-panel.tsx`'s own
+Escape listener both live directly on `document`, so pressing Escape to
+close just the image preview also closed the whole side panel underneath
+it. Fixed by registering the lightbox's listener in the capture phase
+(`{ capture: true }`) and calling `event.stopPropagation()` — capture-phase
+listeners on the same target always run before bubble-phase ones,
+regardless of mount order, so this reliably shields the panel (and the
+board's own j/k/1-6 shortcut listener) while the lightbox is open.
+
+**Two more real bugs surfaced by testing this in a real browser, not by
+reading code:**
+1. The owner's item detail panel never rendered the item's own attachments
+   at all — only comment-thread attachments (via `CommentThread`), because
+   `GET /api/work-items/{id}` never returned them and nothing in the panel
+   ever fetched them. The client-facing item page always has done this
+   (`listAttachmentsByWorkItem` + a plain image grid). Fixed by having the
+   route return `attachments` alongside `workItem` and rendering an
+   `AttachmentGallery` in the panel — this is also what made the lightbox
+   testable/useful on the owner side at all.
+2. Changing status from inside the item detail panel updated the board's
+   own list but never refreshed the panel's own `["work-item-detail", id]`
+   query, so the just-created status-change activity event stayed invisible
+   in that same panel until it was closed and reopened.
+   `useChangeWorkItemStatus`'s `onSettled` now invalidates both query keys.
+
+**Mobile.** `voice-recorder.tsx`'s MediaRecorder mimeType already falls
+back from `audio/webm` to `audio/mp4` (`lib/uploads/audio.ts`'s
+`pickSupportedAudioMimeType`) — this already covers iOS Safari's lack of
+webm support; nothing to change there. Bumped four `icon-sm` (28px, under
+iOS HIG's ~44px minimum) buttons — the panel's close button and the voice
+recorder's re-record/discard buttons — up to `icon` (32px), a modest step
+toward touch-friendliness without inventing a new size variant. Could not
+verify the recording flow on an actual physical iOS Safari device in this
+environment — verified by code inspection only; flagged in SUMMARY.md.
+
+`npm run verify` green (243 Vitest tests, 3 Playwright tests) after every
+change; the two extra bugs above were each confirmed fixed with a
+real-browser Playwright scratch script (deleted before commit, per this
+session's convention) before being folded into this commit.

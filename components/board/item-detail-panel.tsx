@@ -4,8 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useEffect } from "react";
 import { workItemStatusEnum } from "@/db/schema";
+import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { CommentThread } from "@/components/client/comment-thread";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
 import { useWorkItemDetail } from "@/lib/board/useWorkItemDetail";
 import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
@@ -46,12 +48,18 @@ export function ItemDetailPanel({ itemId, onClose }: ItemDetailPanelProps) {
             {data && <p className="text-sm text-muted-foreground">{data.workItem.shortRef}</p>}
             <h2 className="text-lg font-semibold">{data?.workItem.title ?? "Item detail"}</h2>
           </div>
-          <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X className="size-4" />
           </Button>
         </div>
 
-        {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+        {isLoading && (
+          <div className="space-y-3" aria-label="Loading item">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+        )}
         {isError && <p className="text-sm text-destructive">Could not load this item.</p>}
 
         {data && (
@@ -84,6 +92,8 @@ export function ItemDetailPanel({ itemId, onClose }: ItemDetailPanelProps) {
             </div>
 
             {data.workItem.description && <p className="text-sm whitespace-pre-wrap">{data.workItem.description}</p>}
+
+            {data.attachments.length > 0 && <AttachmentGallery attachments={data.attachments} />}
 
             {/* SPEC.md's P6.1 line: "Activity timeline interleaved with
                 comments." Same CommentThread the client-facing item detail
