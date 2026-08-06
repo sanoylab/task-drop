@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db/client";
-import { attachments, projectAccessLinks, projects, workItemSearch, workItems } from "@/db/schema";
+import { attachments, comments, projectAccessLinks, projects, workItemSearch, workItems } from "@/db/schema";
 import { createAccessLink } from "@/lib/accessLinks/service";
+import { createComment } from "@/lib/comments/service";
 import {
   createWorkItem,
   getWorkItem,
@@ -27,6 +28,7 @@ describe("work item service", () => {
         .from(workItems)
         .where(eq(workItems.projectId, id));
       for (const item of items) {
+        await db.delete(comments).where(eq(comments.workItemId, item.id));
         await db.delete(workItemSearch).where(eq(workItemSearch.workItemId, item.id));
       }
       await db.delete(workItems).where(eq(workItems.projectId, id));
@@ -273,6 +275,51 @@ describe("work item service", () => {
       const item = await createWorkItem({ projectId: project.id, title: "Item", type: "bug" });
       const results = await listWorkItemsForBoard({});
       expect(results.map((i) => i.id)).toContain(item.id);
+    });
+
+    // SPEC.md/PLAN.md's P5.6 requirement specifically: search must also
+    // cover comment bodies and attachment transcripts, not just the work
+    // item's own title/description — the whole reason it's wired to
+    // work_item_search (P1.6's maintained table + triggers) instead of a
+    // plain ILIKE.
+    it("matches a comment body, not just the item's own title/description", async () => {
+      const project = await createTestProject();
+      const item = await createWorkItem({ projectId: project.id, title: "Generic title", type: "bug" });
+      const other = await createWorkItem({ projectId: project.id, title: "Another item", type: "bug" });
+      await createComment(
+        { workItemId: item.id, body: "the frobnicator widget is misaligned" },
+        { name: "Owner", type: "owner" },
+        project.id,
+      );
+
+      const results = await listWorkItemsForBoard({ search: "frobnicator", projectId: project.id });
+      expect(results.map((i) => i.id)).toEqual([item.id]);
+      expect(results.map((i) => i.id)).not.toContain(other.id);
+    });
+
+    it("matches a completed voice memo transcript", async () => {
+      const project = await createTestProject();
+      const item = await createWorkItem({ projectId: project.id, title: "Generic title", type: "bug" });
+      const [attachment] = await db
+        .insert(attachments)
+        .values({
+          projectId: project.id,
+          workItemId: item.id,
+          kind: "audio",
+          fileName: "voice-memo",
+          contentType: "audio/webm",
+          sizeBytes: 10,
+          storageKey: randomUUID(),
+          uploadStatus: "complete",
+          transcriptStatus: "done",
+          transcriptText: "the sprocket assembly keeps jamming",
+        })
+        .returning();
+
+      const results = await listWorkItemsForBoard({ search: "sprocket", projectId: project.id });
+      expect(results.map((i) => i.id)).toEqual([item.id]);
+
+      await db.delete(attachments).where(eq(attachments.id, attachment.id));
     });
   });
 });

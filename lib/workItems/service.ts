@@ -1,6 +1,6 @@
 import { and, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { attachments, workItems } from "@/db/schema";
+import { attachments, workItems, workItemSearch } from "@/db/schema";
 import { generateShortRef } from "./shortRef";
 import type { BoardFilter, CreateWorkItemInput, UpdateWorkItemInput } from "./schemas";
 
@@ -55,11 +55,25 @@ export async function listWorkItemsForBoard(filters: BoardFilter) {
   }
 
   if (filters.search) {
-    // Naive title/description match for now — P5.6 wires this to the
-    // work_item_search tsvector table so it also covers comment bodies and
-    // attachment transcripts, per PLAN.md's split.
-    const pattern = `%${filters.search}%`;
-    conditions.push(or(ilike(workItems.title, pattern), ilike(workItems.description, pattern))!);
+    // P1.6's maintained work_item_search table covers title, description,
+    // comment bodies, and attachment transcripts (see its trigger SQL) —
+    // wired here rather than the plain title/description ILIKE P5.1 used as
+    // a placeholder. websearch_to_tsquery (Postgres 11+) accepts plain
+    // human search syntax (quotes, OR, -exclusion) instead of requiring
+    // tsquery's own operator syntax.
+    conditions.push(
+      exists(
+        db
+          .select({ workItemId: workItemSearch.workItemId })
+          .from(workItemSearch)
+          .where(
+            and(
+              eq(workItemSearch.workItemId, workItems.id),
+              sql`${workItemSearch.searchVector} @@ websearch_to_tsquery('english', ${filters.search})`,
+            ),
+          ),
+      ),
+    );
   }
 
   // Plain query builder, not db.query.workItems.findMany: the relational

@@ -1015,3 +1015,29 @@ titled "Checkout button is unresponsive on mobile Safari" from repeated
 e2e/scratch runs) made a text-based check ambiguous on the first pass, a
 good reminder that duplicate-looking rows in this environment are almost
 always leftover verification data, not a rendering bug.
+
+## 2026-08-06 — P5.6: board search wired to work_item_search, Phase 5 complete
+
+Swapped P5.1's placeholder title/description `ILIKE` for a correlated
+`EXISTS` against `work_item_search.search_vector @@
+websearch_to_tsquery('english', ...)`, joined on `work_item_id`.
+`websearch_to_tsquery` (Postgres 11+, so fine on this project's
+`postgres:16-alpine`) over `plainto_tsquery`/`to_tsquery` because it
+accepts plain human search syntax — quotes, `OR`, `-exclusion` — without
+the caller needing to know tsquery's own operator grammar. No code changes
+needed to `work_item_search` itself or its triggers; P1.6 already
+maintains it across title/description/comment bodies/attachment
+transcripts, so this task was purely about pointing the board's `search`
+filter at it instead of a narrower ad hoc match.
+
+Verified specifically what P5.6 (and SPEC.md) call out as the point of
+doing this at all — that search reaches *beyond* the work item's own
+fields: one Vitest case posts a comment and searches for a word that only
+exists in that comment's body, another attaches a completed voice-memo
+transcript and searches for a word only in the transcript text, and both
+correctly return the parent item. Confirmed the same thing end to end
+through the real running app too (not just against the service function
+directly): created an item via the owner API, posted a comment on it
+through the real `/api/work-items/{id}/comments` route, and searched via
+`/api/work-items?search=...` for a word that only appears in that comment.
+Phase 5 (owner board, filters, search, shortcuts) is complete.
