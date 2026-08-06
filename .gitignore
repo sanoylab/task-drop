@@ -1,0 +1,7 @@
+.agent/
+.env.local
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
