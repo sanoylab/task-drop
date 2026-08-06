@@ -68,3 +68,21 @@ Picked a single accent hue (`oklch(_ 0.16-0.18 264)`, an indigo/blue) for
 `app/globals.css` stays on shadcn's generated neutral (zero-chroma) scale,
 per SPEC.md's "one neutral gray scale plus a single accent color" UI
 direction.
+
+## 2026-08-05 — No `pgcrypto` extension setup; `postgres:16-alpine` has `gen_random_uuid()` built in
+
+`PLAN.md` P1.4 suggested a startup script/extension setup for
+`gen_random_uuid()`/`pgcrypto`. That was true before PostgreSQL 13, which
+required the `pgcrypto` extension for `gen_random_uuid()`. `docker-compose.yml`
+pins `postgres:16-alpine`, and `gen_random_uuid()` is built into core on that
+version (verified: `docker exec ... psql -c "SELECT gen_random_uuid();"`
+works with no extension created). Skipping the extension step as
+unnecessary rather than adding dead setup.
+
+Also moved the pre-existing `.env` (created by a prior session, holding only
+`DATABASE_URL`) to `.env.local` to match the convention CLAUDE.md specifies
+and to line up with the fuller var list `.env.example` now documents through
+Phase 3 (owner session secrets, S3-compatible storage, transcription
+provider). `minio-init` is a one-shot `mc` container that creates and
+privatizes the local bucket on `docker compose up`; it exits 0 after running,
+which is expected, not a crash.
