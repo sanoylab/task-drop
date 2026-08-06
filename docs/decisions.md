@@ -539,3 +539,26 @@ something else touches that attachment row again. P4.5 (linking pre-
 uploaded attachments to a newly-created work item) should call
 `refresh_work_item_search` explicitly after linking, or extend the trigger's
 `UPDATE OF` column list to include `work_item_id`.
+
+## 2026-08-05 — P3.8: generic file attachment path is its own zone, not a PasteCaptureZone option
+
+`components/attachments/file-attachment-zone.tsx` is a separate component
+from `paste-capture-zone.tsx` rather than a generalized "accept any file
+type" prop on the same one. They render fundamentally differently (image
+thumbnail + progress ring overlay vs. filename/icon/size row), and
+`PasteCaptureZone`'s paste handler doesn't belong here — SPEC.md's paste
+feature is explicitly images-only ("Clipboard paste for images"), so a
+generic file wouldn't arrive via `onPaste` in practice anyway. Both share
+the same upload orchestrator (`lib/uploads/client.ts`'s `uploadAttachment`),
+so the duplication is limited to the per-item list/progress/remove
+scaffolding, not the actual upload logic.
+
+`file-attachment-card.tsx` is presentational only (icon + name + size +
+download link, `getFileIconKind()`/`formatBytes()` pure and Vitest-covered)
+so it can be reused later for rendering already-uploaded attachments outside
+an active upload (P5/P6 comment threads, item detail) without dragging the
+upload-zone's state machine along. Verified in a real browser the same way
+as P3.5/P3.6 (temporary scratch route + Playwright, removed before commit):
+uploaded a fake PDF, confirmed the card rendered with the right name/size,
+followed the real 307 redirect through to the actual uploaded bytes, and
+removed it.
