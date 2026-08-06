@@ -4,6 +4,10 @@
     {
       "path": "/api/uploads/cleanup",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/notify/flush",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

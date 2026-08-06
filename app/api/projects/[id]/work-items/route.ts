@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api/errors";
 import { requireProjectAccess } from "@/lib/auth/access";
 import { getOwnerSession } from "@/lib/auth/session";
+import { queueNotification } from "@/lib/notify/service";
 import { createWorkItemInputSchema } from "@/lib/workItems/schemas";
 import { createWorkItem, listWorkItemsByProject } from "@/lib/workItems/service";
 
@@ -38,5 +39,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       : parsed.data;
 
   const workItem = await createWorkItem(input);
+
+  // SPEC.md: "fired on new item." Only for client submissions — the owner
+  // already knows about an item they just created themselves via the
+  // board's quick-add (P5.5), so notifying them about their own action
+  // would be pure noise, unlike a client's report landing unattended.
+  if (access.role === "client") {
+    await queueNotification({
+      projectId,
+      type: "new_item",
+      message: `New report ${workItem.shortRef}: "${workItem.title}"`,
+    });
+  }
+
   return NextResponse.json({ workItem }, { status: 201 });
 }

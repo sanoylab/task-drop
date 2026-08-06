@@ -3,6 +3,7 @@ import { apiError } from "@/lib/api/errors";
 import { canAccessWorkItem, requireProjectAccess } from "@/lib/auth/access";
 import { createCommentInputSchema } from "@/lib/comments/schemas";
 import { createComment, listCommentsWithAttachments } from "@/lib/comments/service";
+import { queueNotification } from "@/lib/notify/service";
 import { getWorkItem } from "@/lib/workItems/service";
 
 // Both roles read/write comments on an item, so this is gated by
@@ -46,5 +47,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const comment = await createComment(parsed.data, { name: authorName, type: access.role }, workItem.projectId);
+
+  // SPEC.md: "fired on new item and new client comment" — only a client's
+  // own comment, not the owner replying to their own thread.
+  if (access.role === "client") {
+    await queueNotification({
+      projectId: workItem.projectId,
+      type: "new_comment",
+      message: `New comment on ${workItem.shortRef}: "${parsed.data.body.slice(0, 140)}"`,
+    });
+  }
+
   return NextResponse.json({ comment }, { status: 201 });
 }

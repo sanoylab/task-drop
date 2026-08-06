@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachments, comments, projectAccessLinks, projects, workItems, workItemSearch } from "@/db/schema";
+import { attachments, comments, notificationEvents, projectAccessLinks, projects, workItems, workItemSearch } from "@/db/schema";
 import { db } from "@/lib/db/client";
 import { createAccessLink } from "@/lib/accessLinks/service";
 import { cookieStore } from "@/lib/test-support/cookie-store";
@@ -54,6 +54,7 @@ describe("/api/work-items/[id]/comments", () => {
         await db.delete(workItemSearch).where(eq(workItemSearch.workItemId, item.id));
       }
       await db.delete(workItems).where(eq(workItems.projectId, id));
+      await db.delete(notificationEvents).where(eq(notificationEvents.projectId, id));
       await db.delete(projectAccessLinks).where(eq(projectAccessLinks.projectId, id));
       await db.delete(projects).where(eq(projects.id, id));
     }
@@ -138,5 +139,23 @@ describe("/api/work-items/[id]/comments", () => {
     const response = await getRequest({ id: item.id });
     const body = await response.json();
     expect(body.comments.map((c: { body: string }) => c.body)).toEqual(["First", "Second"]);
+  });
+
+  it("POST queues a new_comment notification for a client comment, but not for an owner comment", async () => {
+    const project = await createTestProject();
+    const item = await createWorkItem({ projectId: project.id, title: "Item", type: "bug" });
+    const { accessLink } = await createAccessLink({ projectId: project.id });
+
+    await signInAsOwner();
+    await postRequest({ id: item.id }, { body: "Owner reply" });
+    let queued = await db.query.notificationEvents.findMany({ where: eq(notificationEvents.projectId, project.id) });
+    expect(queued).toHaveLength(0);
+
+    cookieStore.clear();
+    await signInAsClient(accessLink.id);
+    await postRequest({ id: item.id }, { body: "Client follow-up", authorName: "Jordan" });
+    queued = await db.query.notificationEvents.findMany({ where: eq(notificationEvents.projectId, project.id) });
+    expect(queued).toHaveLength(1);
+    expect(queued[0].type).toBe("new_comment");
   });
 });

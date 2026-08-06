@@ -7,3 +7,4 @@ export * from "./attachments";
 export * from "./activityEvents";
 export * from "./rateLimits";
 export * from "./workItemSearch";
+export * from "./notificationEvents";

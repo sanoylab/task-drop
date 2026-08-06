@@ -1083,3 +1083,45 @@ fixed (pre-existing, outside this task's scope): activity events show the
 owner's raw session email as the actor (`transitionWorkItemStatus`'s
 convention since P2.7) rather than "Owner," a minor inconsistency worth
 picking up in P6.5's polish pass rather than refactoring here.
+
+## 2026-08-06 — P6.2: Notifier interface, DB-backed coalescing (no in-process timers)
+
+`lib/notify/`: `Notifier` interface, `NoopNotifier` default, `NtfyNotifier`
+posting to the free public `ntfy.sh` server (`.env.example` only documents
+`NTFY_TOPIC`, not a server URL, so a self-hosted ntfy server is a future
+env var if ever needed, not built now). Provider selection mirrors
+`lib/transcribe`'s pattern: presence of `NTFY_TOPIC` picks the real one.
+
+The "coalescing several events inside a few minutes into one message" part
+is the interesting constraint: CLAUDE.md bans in-process state ("every
+invocation is cold and isolated... live in Postgres, not memory"), which
+rules out the obvious approach (buffer events in memory, flush on a
+timer) — a serverless function can't hold state between invocations
+anyway. Instead, `queueNotification` just inserts a row into a new
+`notification_events` table (project, type, message, `sentAt` nullable —
+no `deletedAt`, same exemption as `rateLimits`: a pure queue, not user
+content); a separate `flushPendingNotifications()` groups all *unsent*
+rows by project and only actually sends once the **oldest** unsent row for
+that project has been waiting at least 3 minutes, combining everything
+pending for that project into one message at that point. This is pure
+DB-timestamp math — safe to call from a cold cron invocation with zero
+memory of the previous one, and it naturally coalesces a burst (several
+comments in a row) into one message without ever needing a live timer.
+
+Wired into `POST /api/projects/{id}/work-items` and
+`POST /api/work-items/{id}/comments`, but only for the client role in each
+— an owner creating an item via P5.5's quick-add, or replying in their own
+thread, doesn't need to be told about their own action. `GET /api/notify/
+flush` reuses the `CRON_SECRET` convention from P3.3's cleanup route.
+Scheduled every 5 minutes in `vercel.json` — worth flagging as a real
+constraint, not just a config choice: Vercel's Hobby plan only runs cron
+jobs once per day, which would make "coalescing inside a few minutes"
+actually mean "once a day." A Pro plan (or an external scheduler like
+cron-job.org hitting this same authenticated endpoint) is required for the
+schedule to mean what SPEC.md says it should. Verified the entire pipeline
+against the real running app, not just Vitest: submitted a client item
+through the actual anonymous flow, confirmed a real `notification_events`
+row appeared, backdated it past the coalesce window, hit `/api/notify/
+flush` with a temporarily-set `CRON_SECRET`, and confirmed it flipped to
+sent (via the real no-op path, since no `NTFY_TOPIC` is configured
+locally).

@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cookieStore } from "@/lib/test-support/cookie-store";
 import { db } from "@/lib/db/client";
-import { attachments, projectAccessLinks, projects, workItems, workItemSearch } from "@/db/schema";
+import { attachments, notificationEvents, projectAccessLinks, projects, workItems, workItemSearch } from "@/db/schema";
 import { createAccessLink } from "@/lib/accessLinks/service";
 
 vi.mock("next/headers", () => ({
@@ -41,6 +41,7 @@ describe("/api/projects/[id]/work-items", () => {
         await db.delete(workItemSearch).where(eq(workItemSearch.workItemId, item.id));
       }
       await db.delete(workItems).where(eq(workItems.projectId, id));
+      await db.delete(notificationEvents).where(eq(notificationEvents.projectId, id));
       await db.delete(projectAccessLinks).where(eq(projectAccessLinks.projectId, id));
       await db.delete(projects).where(eq(projects.id, id));
     }
@@ -156,5 +157,28 @@ describe("/api/projects/[id]/work-items", () => {
     expect(updated?.workItemId).toBe(body.workItem.id);
 
     await db.delete(attachments).where(eq(attachments.id, attachment.id));
+  });
+
+  it("POST queues a new_item notification for a client submission, but not for an owner submission", async () => {
+    const project = await createTestProject();
+    const { accessLink } = await createAccessLink({ projectId: project.id });
+    await signInAsClient(accessLink.id);
+
+    await POST(postRequest({ title: "Client bug", type: "bug" }), { params: Promise.resolve({ id: project.id }) });
+
+    const clientQueued = await db.query.notificationEvents.findMany({
+      where: eq(notificationEvents.projectId, project.id),
+    });
+    expect(clientQueued).toHaveLength(1);
+    expect(clientQueued[0].type).toBe("new_item");
+
+    cookieStore.clear();
+    await signInAsOwner();
+    await POST(postRequest({ title: "Owner-created bug", type: "bug" }), { params: Promise.resolve({ id: project.id }) });
+
+    const afterOwnerSubmit = await db.query.notificationEvents.findMany({
+      where: eq(notificationEvents.projectId, project.id),
+    });
+    expect(afterOwnerSubmit).toHaveLength(1); // still just the client one
   });
 });

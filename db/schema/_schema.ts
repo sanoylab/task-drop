@@ -55,3 +55,8 @@ export const commentAuthorTypeEnum = taskDrop.enum("comment_author_type", [
   "owner",
   "client",
 ]);
+
+export const notificationTypeEnum = taskDrop.enum("notification_type", [
+  "new_item",
+  "new_comment",
+]);
