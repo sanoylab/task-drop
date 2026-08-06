@@ -1,8 +1,8 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { attachments, workItems } from "@/db/schema";
 import { generateShortRef } from "./shortRef";
-import type { CreateWorkItemInput, UpdateWorkItemInput } from "./schemas";
+import type { BoardFilter, CreateWorkItemInput, UpdateWorkItemInput } from "./schemas";
 
 export async function listWorkItemsByProject(projectId: string) {
   return db.query.workItems.findMany({
@@ -24,6 +24,55 @@ export async function listWorkItemsByProjectAndAccessLink(projectId: string, acc
     ),
     orderBy: [desc(workItems.createdAt)],
   });
+}
+
+// SPEC.md's owner board: spans every project at once, "project" is just one
+// of the filter dimensions — unlike listWorkItemsByProject, which is
+// inherently single-project (the client-facing pages, which never need a
+// cross-project view).
+export async function listWorkItemsForBoard(filters: BoardFilter) {
+  const conditions: SQL[] = [isNull(workItems.deletedAt)];
+
+  if (filters.projectId) conditions.push(eq(workItems.projectId, filters.projectId));
+  if (filters.type) conditions.push(eq(workItems.type, filters.type));
+  if (filters.status) conditions.push(eq(workItems.status, filters.status));
+  if (filters.clientImpact) conditions.push(eq(workItems.clientImpact, filters.clientImpact));
+
+  if (filters.submitter) {
+    const pattern = `%${filters.submitter}%`;
+    conditions.push(or(ilike(workItems.submittedByName, pattern), ilike(workItems.submittedByEmail, pattern))!);
+  }
+
+  if (filters.hasAttachments) {
+    conditions.push(
+      exists(
+        db
+          .select({ id: attachments.id })
+          .from(attachments)
+          .where(and(eq(attachments.workItemId, workItems.id), isNull(attachments.deletedAt))),
+      ),
+    );
+  }
+
+  if (filters.search) {
+    // Naive title/description match for now — P5.6 wires this to the
+    // work_item_search tsvector table so it also covers comment bodies and
+    // attachment transcripts, per PLAN.md's split.
+    const pattern = `%${filters.search}%`;
+    conditions.push(or(ilike(workItems.title, pattern), ilike(workItems.description, pattern))!);
+  }
+
+  // Plain query builder, not db.query.workItems.findMany: the relational
+  // query API aliases its FROM table internally, which breaks correlation
+  // for the hasAttachments EXISTS subquery above (Postgres error: "invalid
+  // reference to FROM-clause entry for table work_items" — confirmed by
+  // testing, not a guess). select().from() keeps the same `workItems` table
+  // reference in both the outer query and the subquery, so it correlates.
+  return db
+    .select()
+    .from(workItems)
+    .where(and(...conditions))
+    .orderBy(desc(workItems.createdAt));
 }
 
 export async function getWorkItem(id: string) {

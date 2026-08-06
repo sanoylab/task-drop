@@ -9,6 +9,7 @@ import {
   getWorkItem,
   listWorkItemsByProject,
   listWorkItemsByProjectAndAccessLink,
+  listWorkItemsForBoard,
   updateWorkItem,
 } from "./service";
 
@@ -191,5 +192,87 @@ describe("work item service", () => {
     expect((row as { matches: boolean }).matches).toBe(true);
 
     await db.delete(attachments).where(eq(attachments.id, attachment.id));
+  });
+
+  describe("listWorkItemsForBoard", () => {
+    it("filters by project, type, and clientImpact", async () => {
+      const project = await createTestProject();
+      const other = await createTestProject();
+      const bug = await createWorkItem({ projectId: project.id, title: "A bug", type: "bug", clientImpact: "blocking" });
+      const feature = await createWorkItem({ projectId: project.id, title: "A feature", type: "feature" });
+      await createWorkItem({ projectId: other.id, title: "Other project bug", type: "bug" });
+
+      expect((await listWorkItemsForBoard({ projectId: project.id })).map((i) => i.id).sort()).toEqual(
+        [bug.id, feature.id].sort(),
+      );
+      expect((await listWorkItemsForBoard({ type: "bug", projectId: project.id })).map((i) => i.id)).toEqual([bug.id]);
+      expect((await listWorkItemsForBoard({ clientImpact: "blocking" })).map((i) => i.id)).toContain(bug.id);
+    });
+
+    it("filters by submitter name or email, case-insensitively and partially", async () => {
+      const project = await createTestProject();
+      const item = await createWorkItem({
+        projectId: project.id,
+        title: "Item",
+        type: "bug",
+        submittedByName: "Jordan Lee",
+        submittedByEmail: "jordan@example.com",
+      });
+      await createWorkItem({ projectId: project.id, title: "Other", type: "bug", submittedByName: "Alex Kim" });
+
+      expect((await listWorkItemsForBoard({ submitter: "jordan" })).map((i) => i.id)).toContain(item.id);
+      expect((await listWorkItemsForBoard({ submitter: "EXAMPLE.COM" })).map((i) => i.id)).toContain(item.id);
+      expect((await listWorkItemsForBoard({ submitter: "nonexistent" })).map((i) => i.id)).not.toContain(item.id);
+    });
+
+    it("filters by hasAttachments", async () => {
+      const project = await createTestProject();
+      const withAttachment = await createWorkItem({ projectId: project.id, title: "Has attachment", type: "bug" });
+      const without = await createWorkItem({ projectId: project.id, title: "No attachment", type: "bug" });
+      const [attachment] = await db
+        .insert(attachments)
+        .values({
+          projectId: project.id,
+          workItemId: withAttachment.id,
+          kind: "image",
+          fileName: "screenshot.png",
+          contentType: "image/png",
+          sizeBytes: 10,
+          storageKey: randomUUID(),
+          uploadStatus: "complete",
+        })
+        .returning();
+
+      const results = await listWorkItemsForBoard({ hasAttachments: true, projectId: project.id });
+      expect(results.map((i) => i.id)).toEqual([withAttachment.id]);
+      expect(results.map((i) => i.id)).not.toContain(without.id);
+
+      await db.delete(attachments).where(eq(attachments.id, attachment.id));
+    });
+
+    it("filters by free-text search across title and description", async () => {
+      const project = await createTestProject();
+      const match = await createWorkItem({
+        projectId: project.id,
+        title: "Checkout button broken",
+        description: "Nothing happens on click",
+        type: "bug",
+      });
+      await createWorkItem({ projectId: project.id, title: "Unrelated item", type: "bug" });
+
+      expect((await listWorkItemsForBoard({ search: "checkout", projectId: project.id })).map((i) => i.id)).toEqual([
+        match.id,
+      ]);
+      expect((await listWorkItemsForBoard({ search: "nothing happens", projectId: project.id })).map((i) => i.id)).toEqual([
+        match.id,
+      ]);
+    });
+
+    it("returns everything (minus soft-deleted) with no filters", async () => {
+      const project = await createTestProject();
+      const item = await createWorkItem({ projectId: project.id, title: "Item", type: "bug" });
+      const results = await listWorkItemsForBoard({});
+      expect(results.map((i) => i.id)).toContain(item.id);
+    });
   });
 });

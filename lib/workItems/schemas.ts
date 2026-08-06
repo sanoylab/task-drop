@@ -44,3 +44,20 @@ export const updateWorkItemInputSchema = z.object({
 });
 
 export type UpdateWorkItemInput = z.infer<typeof updateWorkItemInputSchema>;
+
+// SPEC.md's owner board filters: "project, type, status, impact, submitter,
+// has attachments, and free text search across title, description,
+// comments, and transcripts." `search` here is a plain title/description
+// ILIKE for P5.1 — P5.6 upgrades it to the work_item_search tsvector table
+// so it also covers comments/transcripts, per PLAN.md's split.
+export const boardFilterSchema = z.object({
+  projectId: z.uuid().optional(),
+  type: workItemTypeSchema.optional(),
+  status: workItemStatusSchema.optional(),
+  clientImpact: clientImpactSchema.optional(),
+  submitter: z.string().trim().min(1).max(200).optional(),
+  hasAttachments: z.coerce.boolean().optional(),
+  search: z.string().trim().min(1).max(200).optional(),
+});
+
+export type BoardFilter = z.infer<typeof boardFilterSchema>;

@@ -7,7 +7,12 @@ export default async function ProjectsPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-8 p-8">
-      <h1 className="text-xl font-semibold tracking-tight">Projects</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold tracking-tight">Projects</h1>
+        <Link href="/board" className="text-primary text-sm underline underline-offset-2">
+          Board
+        </Link>
+      </div>
       <CreateProjectForm />
       {projects.length === 0 ? (
         <p className="text-muted-foreground text-sm">No projects yet. Create one above.</p>

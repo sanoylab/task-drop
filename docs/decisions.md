@@ -850,3 +850,37 @@ direct unit coverage at every layer (token resolution, project-level grant,
 per-item grant) plus both required e2e paths — SPEC.md's testing philosophy
 ("cover access scoping and the upload path thoroughly") for Phase 4 is
 satisfied. Phase 4 is complete.
+
+## 2026-08-06 — P5.1: board data layer — TanStack Query joins the approved stack for real
+
+`@tanstack/react-query` was named in CLAUDE.md's stack from the start but
+never actually installed until now — the owner board is its first real
+consumer. `components/query-provider.tsx` wraps `app/(owner)/layout.tsx`
+only (not the root layout): the client-facing `/p/[token]/*` pages poll
+nothing and mutate via plain `fetch` + `router.refresh()`, so there's no
+reason to ship the query client's JS to anonymous visitors.
+
+`lib/workItems/service.ts`'s new `listWorkItemsForBoard` is the first place
+in this codebase to hit a genuine Drizzle rough edge: the `hasAttachments`
+filter needs a correlated `EXISTS` subquery referencing the outer
+`work_items.id`, and that flat-out breaks (`invalid reference to FROM-clause
+entry for table "work_items"`, confirmed against real Postgres, not assumed)
+when the outer query goes through `db.query.workItems.findMany` — the
+relational query API aliases its FROM table internally in a way a
+hand-built `exists(db.select()...)` subquery can't correlate against.
+Switched to the plain query builder (`db.select().from(workItems).where(...)`)
+for this one function, which keeps both queries referencing the same table
+object and works. Every other list function in this codebase still uses
+`db.query.X.findMany` — this one's structurally different because of the
+subquery, not a style change.
+
+`search` in this task's filter is a plain title/description `ILIKE` —
+PLAN.md explicitly splits "wire search to the tsvector table" into P5.6, so
+upgrading it now would jump ahead of that task's own scope. Verified the
+whole thing end to end in a real browser, including the part that's easy to
+get wrong without checking: opened the board, created a new item through
+the real anonymous client submit flow in a separate browser context with
+zero manual interaction with the open board tab, and watched the new item
+appear on its own within the 15s `refetchInterval` — confirming the polling
+loop actually round-trips through Postgres, not just that `useQuery` was
+wired up syntactically.
