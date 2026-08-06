@@ -44,7 +44,15 @@ for the loop this file supports.
 
 | Task | Status | Commit | Note |
 |------|--------|--------|------|
-| P3.1 – P3.9 | todo | | not started |
+| P3.1 | done   | PENDING | `lib/storage/`: `client.ts` (S3Client singleton, env-var only: `S3_ENDPOINT`/`S3_REGION`/`S3_FORCE_PATH_STYLE`/`S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY`/`S3_BUCKET`), `presign.ts` (`generateStorageKey` — random, never from filename; `getPresignedUploadUrl`/`getPresignedDownloadUrl`, 5 min TTL). No `@aws-sdk/client-s3` import outside this directory. Vitest does a real presigned PUT+GET round trip against the local MinIO (not mocked) plus a rejected-GET-on-unknown-key case. |
+| P3.2 | todo | | |
+| P3.3 | todo | | |
+| P3.4 | todo | | |
+| P3.5 | todo | | |
+| P3.6 | todo | | |
+| P3.7 | todo | | |
+| P3.8 | todo | | |
+| P3.9 | todo | | |
 
 ## Phase 4
 
