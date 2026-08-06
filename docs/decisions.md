@@ -25,3 +25,27 @@ schema, retry policy, `npm run verify` definition, finishing criteria) and
 `SPEC.md`'s "How I want you to work" section as superseded by it. Everything
 else in `SPEC.md` (stack, data model, features, acceptance criteria) still
 governs.
+
+## 2026-08-05 — Resolved concurrent-session race; committed pending SPEC.md/run-overnight.sh fixes
+
+On resume, found two uncommitted working-tree changes plus an untracked
+`SPEC.md.bak`, and a note in `.agent/run.log` from a prior session flagging a
+second, concurrent `claude -p` process editing the same working tree. Checked
+`ps aux`: only one `claude -p` process was running (this session's own PID,
+spawned by the current `run-overnight.sh` iteration started 21:02:58); the
+flagged process from the 20:57:55 run had already exited via `.agent/STOP`
+before this session started, so there was no live race to resolve, only its
+leftover artifacts.
+
+Those artifacts were legitimate, not partial/broken work: `SPEC.md`'s "How I
+want you to work" section had been substituted with `.claude/AUTONOMY.md`'s
+content exactly as `SETUP.md` specifies, with `SPEC.md.bak` left as the
+pre-substitution backup, and `run-overnight.sh` had a real fix (array ->
+plain string for `BUDGET_FLAG`, since macOS's default bash 3.2 does not
+reliably expand `"${EMPTY_ARRAY[@]}"` under `set -u` the way the original
+code assumed). Committed both files as-is and deleted `SPEC.md.bak` — git
+history (commit `5e830a2`) already preserves the pre-substitution `SPEC.md`,
+so the on-disk backup was redundant. This also means `.claude/AUTONOMY.md`
+and `SPEC.md`'s "How I want you to work" section are now identical; the
+prior decision entry treating `AUTONOMY.md` as authoritative is moot going
+forward since both agree.

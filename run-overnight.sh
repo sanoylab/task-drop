@@ -40,8 +40,8 @@ if [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${ANTHROPIC_AUTH_TOKEN:-}" ] && [ "$
   exit 1
 fi
 
-BUDGET_FLAG=()
-[ -n "$MAX_BUDGET_USD" ] && BUDGET_FLAG=(--max-budget-usd "$MAX_BUDGET_USD")
+BUDGET_FLAG=""
+[ -n "$MAX_BUDGET_USD" ] && BUDGET_FLAG="--max-budget-usd $MAX_BUDGET_USD"
 
 command -v caffeinate >/dev/null && caffeinate -dimsu -w $$ &
 
@@ -87,7 +87,7 @@ while :; do
     --model "$MODEL" \
     --verbose \
     --output-format text \
-    "${BUDGET_FLAG[@]}" >"$OUT" 2>&1
+    $BUDGET_FLAG >"$OUT" 2>&1
   status=$?
   cat "$OUT" >>"$LOG"
 
