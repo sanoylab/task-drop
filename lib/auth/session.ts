@@ -3,6 +3,14 @@ import { jwtVerify, SignJWT } from "jose";
 export const OWNER_SESSION_COOKIE = "td_owner_session";
 const ALG = "HS256";
 const SESSION_TTL = "7d";
+export const OWNER_SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
+
+export const OWNER_SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+};
 
 function getSecretKey() {
   const secret = process.env.SESSION_SECRET;

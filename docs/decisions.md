@@ -196,3 +196,49 @@ requirement literally (it's bcrypt) while avoiding the native-build risk.
 Generated a dev-only `OWNER_PASSWORD_HASH`/`SESSION_SECRET` pair directly in
 `.env.local` (gitignored, never committed) for local testing; documented in
 `.env.example` as fields to fill in.
+
+## 2026-08-05 — P2.2: bcrypt hashes in .env files need `\$`-escaping; standardized env loading on `@next/env`
+
+Found via a real, hard-to-diagnose failure while smoke-testing the P2.2
+login route: `verifyOwnerCredentials` rejected the *correct* password every
+time through the actual running server, while a Vitest test exercising the
+same function passed. Root cause: Next.js's env loader (`@next/env`, itself
+built on `dotenv`/`dotenv-expand`) treats unescaped `$word` in a `.env*`
+file as a variable-expansion reference and silently replaces it with that
+variable's value (empty string if undefined) — and a bcrypt hash
+(`$2b$10$...`) is made almost entirely of `$`-delimited segments. Loading it
+unescaped truncated `OWNER_PASSWORD_HASH` down to whatever text followed the
+last unresolvable reference, with no error anywhere pointing at the cause.
+
+Two separate problems needed fixing, not one:
+
+1. **`OWNER_PASSWORD_HASH` needs literal `$` escaped as `\$` in `.env.local`
+   and documented that way in `.env.example`.** Verified against the actual
+   `@next/env` loader (not just Node) that `\$` round-trips correctly.
+2. **Our own scripts (`drizzle.config.ts`, `db/seed.ts`,
+   `vitest.setup.ts`) were loading `.env.local` via Node's built-in
+   `process.loadEnvFile`, which does NOT do this expansion and does NOT
+   unescape `\$` either** — so a value escaped correctly for Next.js would
+   come through those scripts with literal backslashes still in it,
+   silently wrong in the *other* direction. Standardized all of them on
+   `@next/env`'s `loadEnvConfig()` (already installed as part of `next`;
+   added it as an explicit dependency rather than relying on hoisting)
+   instead of mixing loaders, so a `.env.local` value behaves identically
+   everywhere it's read.
+
+That surfaced a second issue: `@next/env` deliberately excludes `.env.local`
+when `NODE_ENV==="test"` (so CI is reproducible regardless of a developer's
+local overrides) — correct behavior for a project with a real `.env.test`,
+but this one has no separate copy of every secret for that file, so Vitest
+(which sets `NODE_ENV=test`) suddenly saw `SESSION_SECRET`/`DATABASE_URL` as
+unset. Fixed in `vitest.setup.ts` by clearing `NODE_ENV` for the duration of
+the `loadEnvConfig()` call only, then restoring it (Next's own types declare
+`NODE_ENV` readonly, so this goes through a typed mutable view of
+`process.env`).
+
+Added `lib/auth/credentials.env-loading.test.ts` as a regression test:
+asserts `OWNER_PASSWORD_HASH`, as actually seen by `process.env` at test
+time, matches a real bcrypt hash's shape — would have caught this
+immediately instead of a silent, confusing 401. Verified the full flow
+manually end to end (curl against a real `next start`): wrong password ->
+401, correct password -> 200 + session cookie, logout -> cookie cleared.

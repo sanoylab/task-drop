@@ -1,13 +1,12 @@
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { eq } from "drizzle-orm";
+import { loadEnvConfig } from "@next/env";
 import * as schema from "./schema";
 
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  // Absent locally is fine; CI/prod supply DATABASE_URL directly.
-}
+// Same loader Next itself uses — see drizzle.config.ts and docs/decisions.md
+// for why Node's built-in process.loadEnvFile doesn't work here.
+loadEnvConfig(process.cwd());
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {

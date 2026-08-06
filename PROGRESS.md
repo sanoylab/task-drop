@@ -30,7 +30,7 @@ for the loop this file supports.
 | Task | Status | Commit | Note |
 |------|--------|--------|------|
 | P2.1 | done   | PENDING | `lib/auth/credentials.ts` (Zod env schema for `OWNER_EMAIL`/`OWNER_PASSWORD_HASH`, `verifyOwnerCredentials()`) + `lib/auth/session.ts` (`jose` HS256 JWT issue/verify, 7d TTL). Used `bcryptjs` (pure JS, no native build) instead of `bcrypt`/`argon2` — see decisions log. Vitest covers session round-trip/tamper/garbage-token cases and credential accept/reject/case-insensitivity, all self-contained (stub their own env, no dependency on `.env.local`'s actual values). |
-| P2.2 | todo   |        | |
+| P2.2 | done   | PENDING | `POST /api/auth/login` + `POST /api/auth/logout` Route Handlers, minimal `app/(owner)/login` page (shadcn Input/Label/Button). `lib/api/errors.ts` shared error-JSON helper. Hit and fixed a real bug along the way: bcrypt hashes need `\$`-escaping in `.env*` files or Next's env loader mangles them via variable expansion; standardized all scripts on `@next/env` instead of mixing it with Node's `process.loadEnvFile` — full writeup in decisions log. Verified end to end via curl against a real `next start`: wrong password 401, correct password 200 + cookie, logout clears it. |
 | P2.3 | todo   |        | |
 | P2.4 | todo   |        | |
 | P2.5 | todo   |        | |
