@@ -1,3 +1,9 @@
+// These cover the *s3* driver end to end against the local MinIO. The
+// default driver is now "postgres" (bytes in the database, no S3 account),
+// covered separately in postgres.test.ts — so pin the driver here rather
+// than let the default decide which backend this file is testing.
+process.env.STORAGE_DRIVER = "s3";
+
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { afterEach, describe, expect, it } from "vitest";
 import { s3Client, S3_BUCKET } from "./client";

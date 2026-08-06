@@ -17,5 +17,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!access) return apiError(404, "Not found.");
 
   const url = await getPresignedDownloadUrl(attachment.storageKey);
-  return NextResponse.redirect(url);
+  // The s3 driver returns an absolute URL; the postgres driver returns a
+  // same-origin path. NextResponse.redirect() rejects anything relative, so
+  // resolve against this request either way — absolute inputs pass through
+  // unchanged.
+  return NextResponse.redirect(new URL(url, request.url));
 }

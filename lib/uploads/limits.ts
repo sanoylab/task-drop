@@ -1,9 +1,25 @@
 import type { attachmentKindEnum } from "@/db/schema";
 
-// SPEC.md's "File attachments" section: "Any file up to 25 MB, size
-// enforced when issuing the presigned URL." One cap for every kind — SPEC.md
-// gives no separate number for images or audio.
-export const MAX_ATTACHMENT_SIZE_BYTES = 25 * 1024 * 1024;
+// SPEC.md asks for 25 MB, "enforced when issuing the presigned URL". That
+// number assumed bytes went browser -> S3 directly, never touching the app.
+// With STORAGE_DRIVER=postgres they travel through a Route Handler instead,
+// and Vercel rejects any request body over 4.5 MB before our code runs — a
+// 25 MB cap would just mean a confusing platform-level failure.
+//
+// So the default drops to 4 MB (comfortably inside that ceiling). Raise it via
+// NEXT_PUBLIC_MAX_UPLOAD_MB when self-hosting or using STORAGE_DRIVER=s3,
+// where the browser uploads straight to the bucket and no such limit applies.
+// NEXT_PUBLIC_ because lib/uploads/client.ts pre-checks the same number in the
+// browser; the server re-checks it regardless.
+const DEFAULT_MAX_UPLOAD_MB = 4;
+
+function maxUploadMegabytes(): number {
+  const raw = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MAX_UPLOAD_MB;
+}
+
+export const MAX_UPLOAD_MB = maxUploadMegabytes();
+export const MAX_ATTACHMENT_SIZE_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 
 // SPEC.md's voice memo section: "Max 3 minutes enforced on both sides."
 // Client side this stops the recording at the cap (components/attachments/

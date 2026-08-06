@@ -3,7 +3,7 @@
 // is Vitest-covered directly; components/attachments/paste-capture-zone.tsx
 // is the thin UI layer on top, verified manually in a browser instead (see
 // docs/decisions.md — no jsdom/RTL in this repo yet).
-import { classifyAttachmentKind, isExecutableContentType, MAX_ATTACHMENT_SIZE_BYTES } from "./limits";
+import { classifyAttachmentKind, isExecutableContentType, MAX_ATTACHMENT_SIZE_BYTES, MAX_UPLOAD_MB } from "./limits";
 
 export { MAX_ATTACHMENT_SIZE_BYTES };
 
@@ -150,7 +150,7 @@ export async function uploadAttachment(options: {
   // Client-side pre-checks are UX only (fail fast, no wasted round trip) —
   // /api/uploads/presign enforces the same limits server-side regardless.
   if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
-    throw new UploadError("File is too large (25 MB max).");
+    throw new UploadError(`File is too large (${MAX_UPLOAD_MB} MB max).`);
   }
   if (isExecutableContentType(file.type)) {
     throw new UploadError("This file type isn't allowed.");

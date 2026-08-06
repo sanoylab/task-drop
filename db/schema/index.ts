@@ -4,6 +4,7 @@ export * from "./projectAccessLinks";
 export * from "./workItems";
 export * from "./comments";
 export * from "./attachments";
+export * from "./attachmentBlobs";
 export * from "./activityEvents";
 export * from "./rateLimits";
 export * from "./workItemSearch";

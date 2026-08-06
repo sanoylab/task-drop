@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyAttachmentKind, isExecutableContentType, MAX_ATTACHMENT_SIZE_BYTES } from "./limits";
+import { classifyAttachmentKind, isExecutableContentType, MAX_ATTACHMENT_SIZE_BYTES, MAX_UPLOAD_MB } from "./limits";
 
 describe("classifyAttachmentKind", () => {
   it("classifies image/* as image", () => {
@@ -33,7 +33,16 @@ describe("isExecutableContentType", () => {
 });
 
 describe("MAX_ATTACHMENT_SIZE_BYTES", () => {
-  it("is 25 MB", () => {
-    expect(MAX_ATTACHMENT_SIZE_BYTES).toBe(25 * 1024 * 1024);
+  // Was a flat 25 MB, from SPEC.md's assumption that bytes went browser -> S3
+  // and never touched the app. With STORAGE_DRIVER=postgres they pass through
+  // a Route Handler, and Vercel rejects bodies over 4.5 MB before our code
+  // runs — so the default is now 4 MB, overridable for hosts without that cap.
+  it("defaults to 4 MB, inside Vercel's 4.5 MB request body ceiling", () => {
+    expect(MAX_ATTACHMENT_SIZE_BYTES).toBe(4 * 1024 * 1024);
+    expect(MAX_ATTACHMENT_SIZE_BYTES).toBeLessThan(4.5 * 1024 * 1024);
+  });
+
+  it("derives its byte count from the megabyte setting", () => {
+    expect(MAX_ATTACHMENT_SIZE_BYTES).toBe(MAX_UPLOAD_MB * 1024 * 1024);
   });
 });

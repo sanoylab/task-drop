@@ -1,3 +1,7 @@
+// Exercises the redirect against real S3-compatible storage; the postgres
+// driver's equivalent path is covered by app/api/storage/[key]/route.test.ts.
+process.env.STORAGE_DRIVER = "s3";
+
 import { randomUUID } from "node:crypto";
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { eq } from "drizzle-orm";
