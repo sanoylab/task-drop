@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useBulkChangeStatus } from "@/lib/board/useBulkChangeStatus";
 import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
-import { useWorkItemsBoard } from "@/lib/board/useWorkItemsBoard";
+import { buildBoardQueryString, useWorkItemsBoard } from "@/lib/board/useWorkItemsBoard";
 import type { BoardFilter } from "@/lib/workItems/schemas";
 import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
 
@@ -116,6 +116,11 @@ export function BoardView({ projects }: { projects: Project[] }) {
     setFilters((prev) => ({ ...prev, [key]: value || undefined }));
   }
 
+  function exportHref(format: "csv" | "md") {
+    const query = buildBoardQueryString(filters);
+    return `/api/work-items/export${query ? `${query}&format=${format}` : `?format=${format}`}`;
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -204,6 +209,12 @@ export function BoardView({ projects }: { projects: Project[] }) {
         <div className="ml-auto flex gap-1">
           <Button type="button" size="sm" onClick={() => setQuickAddOpen(true)}>
             New
+          </Button>
+          <Button variant="outline" size="sm" render={<a href={exportHref("csv")} download />}>
+            Export CSV
+          </Button>
+          <Button variant="outline" size="sm" render={<a href={exportHref("md")} download />}>
+            Export MD
           </Button>
           <Button
             type="button"

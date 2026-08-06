@@ -1169,3 +1169,47 @@ it's a pure ephemeral queue, not user content) rather than scoping
 individual assertions, since several of that file's other tests
 (`sentCount` counts, `toHaveBeenCalledTimes`) were equally exposed to the
 same global-side-effect problem.
+
+## 2026-08-06 — P6.4: CSV + markdown export, attachments as stable download links
+
+`lib/workItems/export.ts`'s `buildExportRows(filters, baseUrl)` calls the
+exact same `listWorkItemsForBoard` the board's own `GET /api/work-items`
+uses, so "export the current filtered view" (SPEC.md) is never at risk of
+drifting from what the owner is actually looking at — one filter
+implementation, not two. `GET /api/work-items/export?format=csv|md&...`
+(`app/api/work-items/export/route.ts`) reuses `boardFilterSchema` as-is
+(zod's default "strip unknown keys" behavior means the extra `format` param
+in the query string doesn't need to be stripped before parsing).
+
+Scoped attachments to each item's own submission (`workItemId` set,
+`commentId` null — the same exclusion `lib/uploads/service.ts`'s
+`listWorkItemAttachments` already uses, since a comment's attachments also
+carry the parent `workItemId`), not the whole comment thread: this export
+is meant as "my escape hatch back to a spreadsheet... and my path into
+Azure DevOps" (SPEC.md), i.e. the reported items themselves, not a full
+activity archive.
+
+Attachment links point at the existing stable `/api/attachments/{id}/
+download` route (owner-authenticated, presigns fresh on click) rather than
+a raw S3 URL generated at export time — the bucket is never public, and
+generating N presigned URLs synchronously while building a CSV that might
+never be opened would be wasted work for every export. `baseUrl` for these
+links comes from `new URL(request.url).origin` in the route handler, not a
+new env var — no other route in this codebase needed one, so adding
+`NEXT_PUBLIC_APP_URL` for one feature felt like premature stack surface.
+
+UI: two plain `Button` components rendered as `<a download>` via
+`@base-ui/react`'s `render` prop (same polymorphism pattern already used
+for `Link`-rendered buttons elsewhere), pointing at
+`buildBoardQueryString(filters)` plus `&format=`. No dropdown component
+exists in this repo yet (P6.5's polish pass, if ever needed) and two
+buttons is simpler than introducing one shadcn primitive for a binary
+choice.
+
+Verified against a real running app (`next build && next start`): seeded a
+work item with a title containing a comma and a quote plus one attachment,
+clicked both Export buttons in a real browser, and confirmed the
+downloaded CSV correctly double-quotes the title, both files list the
+attachment as `/api/attachments/{id}/download`, and re-filtering to an
+empty result set downloads a header-only CSV / the "no items" markdown
+fallback instead of stale data.
