@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { clientImpactEnum, workItemStatusEnum, workItemTypeEnum } from "@/db/schema";
+import { KanbanBoard } from "@/components/board/kanban-board";
+import { Button } from "@/components/ui/button";
+import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
 import { useWorkItemsBoard } from "@/lib/board/useWorkItemsBoard";
 import type { BoardFilter } from "@/lib/workItems/schemas";
 import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
@@ -11,13 +14,14 @@ type Project = { id: string; name: string; code: string };
 const CONTROL_CLASSNAME =
   "h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
-// SPEC.md's owner board filters: "project, type, status, impact, submitter,
-// has attachments, and free text search." Kanban/list-view toggle,
-// drag-and-drop, and a side panel land in P5.2/P5.3 — this is the data
-// layer (P5.1) with just enough render to prove it end to end.
+// SPEC.md's owner board: "Kanban grouped by status with drag and drop, plus
+// a dense list view toggle." Kanban is the default; List is the "dense"
+// alternative for scanning many items at once without column chrome.
 export function BoardView({ projects }: { projects: Project[] }) {
   const [filters, setFilters] = useState<BoardFilter>({});
+  const [view, setView] = useState<"kanban" | "list">("kanban");
   const { data: items, isLoading, isError } = useWorkItemsBoard(filters);
+  const changeStatus = useChangeWorkItemStatus();
 
   function setFilter<K extends keyof BoardFilter>(key: K, value: BoardFilter[K]) {
     setFilters((prev) => ({ ...prev, [key]: value || undefined }));
@@ -106,12 +110,31 @@ export function BoardView({ projects }: { projects: Project[] }) {
           />
           Has attachments
         </label>
+
+        <div className="ml-auto flex gap-1">
+          <Button
+            type="button"
+            variant={view === "kanban" ? "default" : "outline"}
+            size="sm"
+            onClick={() => setView("kanban")}
+          >
+            Kanban
+          </Button>
+          <Button type="button" variant={view === "list" ? "default" : "outline"} size="sm" onClick={() => setView("list")}>
+            List
+          </Button>
+        </div>
       </div>
 
       {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
       {isError && <p className="text-sm text-destructive">Could not load the board.</p>}
       {items && items.length === 0 && <p className="text-sm text-muted-foreground">No items match these filters.</p>}
-      {items && items.length > 0 && (
+
+      {items && items.length > 0 && view === "kanban" && (
+        <KanbanBoard items={items} onStatusChange={(id, status) => changeStatus.mutate({ id, status })} />
+      )}
+
+      {items && items.length > 0 && view === "list" && (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {items.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-4 p-4">

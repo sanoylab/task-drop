@@ -884,3 +884,27 @@ zero manual interaction with the open board tab, and watched the new item
 appear on its own within the 15s `refetchInterval` — confirming the polling
 loop actually round-trips through Postgres, not just that `useQuery` was
 wired up syntactically.
+
+## 2026-08-06 — P5.2: Kanban board uses native HTML5 drag-and-drop, not a new dependency
+
+Nothing in CLAUDE.md's approved stack covers drag-and-drop, and the
+interaction here is simple (drag a card, drop it on a column, call the
+existing status-transition endpoint) — reached for the native
+`draggable`/`onDragStart`/`onDragOver`/`onDrop` DOM API in
+`kanban-board.tsx` instead of adding a library. SPEC.md's own accessibility
+list requires "a keyboard reachable alternative to drag and drop" anyway,
+so every card also has a `<select>` (visually-hidden label, real focus
+target) that fires the identical `onStatusChange` callback a drop would —
+neither path is a fallback bolted on after the fact, they're the same code
+path with two different triggers. Verified the select path directly in a
+real browser (dragging is possible to script with synthetic DOM events but
+brittle to verify meaningfully); the drag path is the same
+`onStatusChange(id, status)` call underneath, already covered by P2.7's
+transition tests.
+
+Status changes are not optimistic yet — `useChangeWorkItemStatus` mutates
+and invalidates the `work-items` query, so the board updates on the
+mutation's own response rather than instantly; P5.3 adds the optimistic
+update + undo-toast layer per PLAN.md's split. Kanban is the default view;
+List (P5.1's original render) is the "dense" toggle SPEC.md asks for,
+useful for scanning many items without column width overhead.
