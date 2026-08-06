@@ -138,8 +138,27 @@ default target:
 3. Set the environment variables above as Vercel project env vars.
 4. Run `npm run db:migrate` once, pointed at the production `DATABASE_URL`.
 
-`vercel.json` registers the daily cleanup crons; they authenticate with
-`CRON_SECRET`.
+`vercel.json` registers two daily crons (stale-upload cleanup and a
+notification flush); both authenticate with `CRON_SECRET`.
+
+### Notifications on Vercel's free plan
+
+Vercel's Hobby plan runs a cron **at most once per day**, so the daily flush in
+`vercel.json` is only a safety net — on its own it would turn "coalesce a burst
+of updates into one message within a few minutes" into one message a day.
+
+If you want timely notifications without upgrading, enable the included GitHub
+Actions workflow (`.github/workflows/flush-notifications.yml`), which pings the
+same authenticated endpoint every 10 minutes. Add two repository secrets:
+
+| Secret | Value |
+|---|---|
+| `APP_URL` | your deployment URL, no trailing slash |
+| `CRON_SECRET` | the same value as the deployment's env var |
+
+Without those secrets the workflow exits quietly, so forks need no setup. Any
+external scheduler hitting `GET /api/notify/flush` with a
+`Authorization: Bearer $CRON_SECRET` header works just as well.
 
 ## Architecture
 

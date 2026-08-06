@@ -1,0 +1,57 @@
+name: Flush notifications
+
+# Vercel's Hobby plan runs a cron job at most once a day, which would turn
+# "coalesce a burst of updates into one message within a few minutes" into
+# "one message a day". vercel.json still schedules a daily flush as a safety
+# net so nothing is ever stranded; this workflow is what makes notifications
+# feel timely, without a Pro plan or a third-party scheduler.
+#
+# Optional. Without the two secrets below it exits quietly, so a fork or a
+# deployment that doesn't use notifications needs no setup at all.
+#
+# To enable, add these repository secrets:
+#   APP_URL      https://your-deployment.vercel.app   (no trailing slash)
+#   CRON_SECRET  the same value set in the deployment's env vars
+
+on:
+  schedule:
+    # Every 10 minutes. GitHub may delay scheduled runs under load, which is
+    # fine here — the endpoint is idempotent and the coalescing window is
+    # measured from each event's own timestamp, not from when the flush runs.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  # Never let a delayed run pile up behind the next one.
+  group: flush-notifications
+  cancel-in-progress: false
+
+jobs:
+  flush:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping the flush endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL or CRON_SECRET not set — skipping."
+            exit 0
+          fi
+
+          status=$(curl -sS -o /tmp/body -w '%{http_code}' \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/notify/flush")
+
+          echo "HTTP $status"
+          cat /tmp/body
+
+          # A non-2xx here means notifications are silently not being sent,
+          # which is worth a failed run in the Actions tab rather than a
+          # green tick over a broken pipeline.
+          case "$status" in
+            2*) exit 0 ;;
+            *)  echo "::error::flush failed with HTTP $status"; exit 1 ;;
+          esac

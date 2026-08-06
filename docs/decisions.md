@@ -1345,3 +1345,25 @@ write 100. Owner-created items bypass it: the cap guards against anonymous
 abuse, not against the owner using their own board. The window is a UTC
 calendar day rather than a rolling 24h, so "100 a day" resets at a time a
 person can predict.
+
+## 2026-08-06 — Notification flush moves off Vercel cron
+
+Deploying to Vercel failed outright: "Hobby accounts are limited to daily cron
+jobs. This cron expression (*/5 * * * *) would run more than once per day."
+
+The P6.2 entry above already flagged this as a plan constraint; this is it
+biting. `vercel.json` now schedules both crons daily, which is Hobby-legal, and
+the notification flush keeps a daily run purely as a safety net so no pending
+event is ever stranded.
+
+Timeliness moves to `.github/workflows/flush-notifications.yml`, which hits the
+same `CRON_SECRET`-authenticated endpoint every 10 minutes. The repo is already
+on GitHub, so this adds no service — the alternative was a Pro plan or a
+third-party scheduler, and the owner's explicit goal is to minimise services.
+The workflow exits quietly when `APP_URL`/`CRON_SECRET` are unset, so forks and
+notification-free deployments need no setup.
+
+Worth noting the flush endpoint was already safe to call at any cadence: it is
+idempotent, and the coalescing window is measured from each event's own
+`createdAt`, not from when the flush happens. So a delayed or skipped run
+changes nothing except latency.
