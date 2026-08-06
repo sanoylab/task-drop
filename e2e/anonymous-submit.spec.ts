@@ -59,13 +59,13 @@ test("anonymous client can submit a request with a pasted screenshot in one sitt
   });
   await clientPage.waitForSelector('[aria-label="Remove image"]');
 
-  await clientPage.getByRole("button", { name: /^submit$/i }).click();
+  await clientPage.getByRole("button", { name: /^submit request$/i }).click();
 
   await expect(clientPage.getByText("Thanks — you're all set")).toBeVisible();
   const shortRefText = await clientPage.locator("span.font-mono").textContent();
   expect(shortRefText).toMatch(new RegExp(`^${project.code}-\\d+$`));
 
-  await clientPage.getByRole("link", { name: /back to the list/i }).click();
+  await clientPage.getByRole("link", { name: /back to my requests/i }).click();
   await expect(clientPage.getByText("Checkout button is unresponsive on mobile Safari")).toBeVisible();
 
   await clientContext.close();

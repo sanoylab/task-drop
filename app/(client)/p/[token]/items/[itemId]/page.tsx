@@ -1,14 +1,17 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, MessageCircleQuestion } from "lucide-react";
 import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { CommentThread } from "@/components/client/comment-thread";
 import { IdentityGate } from "@/components/client/identity-gate";
 import { WelcomeLine } from "@/components/client/welcome-line";
+import { Card } from "@/components/ui/card";
+import { ImpactBadge, StatusBadge, TypeBadge } from "@/components/ui/status-badge";
 import { resolveClientEntry } from "@/lib/accessLinks/entry";
 import { canAccessWorkItem } from "@/lib/auth/access";
 import { listCommentsByWorkItem } from "@/lib/comments/service";
 import { listAttachmentsByCommentIds, listAttachmentsByWorkItem } from "@/lib/uploads/service";
 import { listActivityEvents } from "@/lib/workItems/activity";
-import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
 import { getWorkItem } from "@/lib/workItems/service";
 
 export default async function ClientItemDetailPage({
@@ -41,23 +44,42 @@ export default async function ClientItemDetailPage({
 
   return (
     <IdentityGate>
-      <div className="mx-auto max-w-2xl space-y-6 p-8 text-base">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold">{item.title}</h1>
+      <div className="mx-auto max-w-2xl space-y-6 p-6 py-10 text-base sm:p-8">
+        <div className="space-y-3">
+          <Link
+            href={`/p/${token}`}
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="size-3.5" />
+            All requests
+          </Link>
+          <h1 className="title-face text-3xl text-balance">{item.title}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-sm text-muted-foreground">{item.shortRef}</span>
+            <StatusBadge status={item.status} />
+            <TypeBadge type={item.type} />
+            <ImpactBadge impact={item.clientImpact} />
+          </div>
           <WelcomeLine />
-          <p className="text-muted-foreground">
-            {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type]} · {CLIENT_IMPACT_LABELS[item.clientImpact]} ·{" "}
-            <span className="font-medium text-foreground">{WORK_ITEM_STATUS_LABELS[item.status]}</span>
-          </p>
         </div>
 
         {item.status === "needs_info" && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-            We need more information from you on this one — see the comments below.
+          <div className="flex items-start gap-3 rounded-xl border border-status-info/30 bg-status-info/[0.08] p-4">
+            <MessageCircleQuestion className="mt-0.5 size-5 shrink-0 text-status-info" />
+            <div>
+              <p className="font-medium text-status-info">We need a bit more from you</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Have a look at the comments below and reply when you get a chance.
+              </p>
+            </div>
           </div>
         )}
 
-        {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
+        {item.description && (
+          <Card className="p-5">
+            <p className="leading-relaxed whitespace-pre-wrap">{item.description}</p>
+          </Card>
+        )}
 
         {itemAttachments.length > 0 && <AttachmentGallery attachments={itemAttachments} />}
 

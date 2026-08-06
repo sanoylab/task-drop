@@ -75,25 +75,44 @@ export function CommentThread({ projectId, workItemId, comments, activityEvents 
 
   return (
     <div className="space-y-4 text-base">
-      <h2 className="text-xl font-semibold">Comments</h2>
+      <h2 className="text-lg font-semibold tracking-tight">Comments &amp; activity</h2>
 
       {timeline.length === 0 ? (
-        <p className="text-muted-foreground">No activity yet.</p>
+        <p className="text-sm text-muted-foreground">No activity yet.</p>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-3">
           {timeline.map((entry) =>
             entry.kind === "activity" ? (
-              <li key={`activity-${entry.id}`} className="border-l-2 border-border pl-3 text-sm text-muted-foreground">
-                <p>{entry.description}</p>
-                <p className="text-xs">{new Date(entry.createdAt).toLocaleString()}</p>
+              // Activity is context, not conversation — kept deliberately
+              // quiet so real comments stay the thing you actually read.
+              <li
+                key={`activity-${entry.id}`}
+                className="flex items-center gap-2.5 px-1 text-sm text-muted-foreground"
+              >
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-border" />
+                <p className="min-w-0 flex-1">{entry.description}</p>
+                <time className="shrink-0 text-xs">
+                  {new Date(entry.createdAt).toLocaleDateString()}
+                </time>
               </li>
             ) : (
-              <li key={`comment-${entry.id}`} className="space-y-2 rounded-lg border border-border p-4">
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="font-medium">{entry.authorName}</span>
-                  <span className="text-sm text-muted-foreground">{new Date(entry.createdAt).toLocaleString()}</span>
+              <li
+                key={`comment-${entry.id}`}
+                className="surface-highlight space-y-2.5 rounded-xl border border-border bg-card p-4"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden
+                    className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                  >
+                    {(entry.authorName ?? "?").trim().charAt(0).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{entry.authorName}</span>
+                  <time className="shrink-0 text-xs text-muted-foreground">
+                    {new Date(entry.createdAt).toLocaleString()}
+                  </time>
                 </div>
-                <p className="whitespace-pre-wrap">{entry.body}</p>
+                <p className="leading-relaxed whitespace-pre-wrap">{entry.body}</p>
                 {entry.attachments.length > 0 && <AttachmentGallery attachments={entry.attachments} />}
               </li>
             ),
@@ -101,7 +120,7 @@ export function CommentThread({ projectId, workItemId, comments, activityEvents 
         </ul>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
         <PasteCaptureZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment}>
           <Label htmlFor="comment-body" className="text-base">
             Add a comment
@@ -111,20 +130,23 @@ export function CommentThread({ projectId, workItemId, comments, activityEvents 
             rows={3}
             value={body}
             onChange={(event) => setBody(event.target.value)}
-            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="w-full rounded-lg border border-input bg-card px-3 py-2.5 text-base shadow-xs transition-colors outline-none placeholder:text-muted-foreground hover:border-ring/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 dark:bg-input/25"
             placeholder="Add an update or answer a question…"
           />
         </PasteCaptureZone>
         <VoiceRecorder projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
         <FileAttachmentZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
-        <Button type="submit" size="lg" disabled={submitting}>
-          {submitting ? "Posting…" : "Post comment"}
-        </Button>
         {error && (
-          <p role="alert" className="text-destructive">
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
             {error}
           </p>
         )}
+        <Button type="submit" size="lg" className="h-10" disabled={submitting}>
+          {submitting ? "Posting…" : "Post comment"}
+        </Button>
       </form>
     </div>
   );

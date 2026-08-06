@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { MessageSquarePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useClientIdentity } from "@/lib/client/use-client-identity";
@@ -42,49 +44,67 @@ export function IdentityGate({ children }: IdentityGateProps) {
 
   if (identity === null) {
     return (
-      <form onSubmit={handleSubmit} className="mx-auto max-w-sm space-y-4 p-8 text-base">
-        <div>
-          <h1 className="text-xl font-semibold">Before you get started</h1>
-          <p className="text-muted-foreground">
-            We&apos;ll remember this on this device, so you only need to enter it once.
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <Card className="w-full max-w-md p-8">
+          <div className="space-y-2">
+            <span
+              aria-hidden
+              className="mb-2 grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"
+            >
+              <MessageSquarePlus className="size-5" />
+            </span>
+            <h1 className="title-face text-2xl">Before you get started</h1>
+            <p className="text-muted-foreground">
+              We&apos;ll remember this on this device, so you only need to enter it once.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="client-name" className="text-base">
+                Name
+              </Label>
+              <Input
+                id="client-name"
+                required
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Jordan Lee"
+                className="h-11 text-base"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="client-email" className="text-base">
+                Email
+              </Label>
+              <Input
+                id="client-email"
+                type="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="jordan@example.com"
+                className="h-11 text-base"
+              />
+            </div>
+            {error && (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
+            <Button type="submit" size="lg" className="h-11 w-full text-base">
+              Continue
+            </Button>
+          </form>
+
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            No account needed. We only use this to keep track of what you report.
           </p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="client-name" className="text-base">
-            Name
-          </Label>
-          <Input
-            id="client-name"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Jordan Lee"
-            className="h-10 text-base"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="client-email" className="text-base">
-            Email
-          </Label>
-          <Input
-            id="client-email"
-            type="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="jordan@example.com"
-            className="h-10 text-base"
-          />
-        </div>
-        <Button type="submit" size="lg">
-          Continue
-        </Button>
-        {error && (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
-        )}
-      </form>
+        </Card>
+      </div>
     );
   }
 

@@ -2,24 +2,25 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { FileAttachmentZone } from "@/components/attachments/file-attachment-zone";
 import { PasteCaptureZone } from "@/components/attachments/paste-capture-zone";
 import { VoiceRecorder } from "@/components/attachments/voice-recorder";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { clientImpactEnum, workItemTypeEnum } from "@/db/schema";
 import { captureEnvironmentSnapshot } from "@/lib/client/environment";
 import { useClientIdentity } from "@/lib/client/use-client-identity";
+import { cn } from "@/lib/utils";
 import { CLIENT_IMPACT_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
 
 type SubmitWorkItemFormProps = {
   projectId: string;
   token: string;
 };
-
-const SELECT_CLASSNAME =
-  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 // SPEC.md: "The submit form is short: Title, Description, Type, Impact,
 // attachments. Nothing else." Title/description/type/impact are wrapped
@@ -82,103 +83,148 @@ export function SubmitWorkItemForm({ projectId, token }: SubmitWorkItemFormProps
 
   if (confirmation) {
     return (
-      <div className="mx-auto max-w-xl space-y-4 p-8 text-base">
-        <h1 className="text-2xl font-semibold">Thanks — you&apos;re all set</h1>
-        <p className="text-muted-foreground">
-          Your report <span className="font-mono font-medium text-foreground">{confirmation.shortRef}</span> has
-          been submitted. You can add more screenshots or comments to it later from the item list.
-        </p>
-        <Button size="lg" render={<Link href={`/p/${token}`} />}>
-          Back to the list
-        </Button>
+      <div className="flex min-h-screen items-center justify-center p-6">
+        <Card className="w-full max-w-lg p-8 text-center">
+          <div className="flex flex-col items-center gap-3">
+            <span
+              aria-hidden
+              className="grid size-14 place-items-center rounded-full bg-status-done/12 text-status-done"
+            >
+              <CheckCircle2 className="size-7" />
+            </span>
+            <h1 className="title-face text-3xl">Thanks — you&apos;re all set</h1>
+            <p className="text-muted-foreground">
+              Your request{" "}
+              <span className="font-mono font-medium text-foreground">{confirmation.shortRef}</span>{" "}
+              has been submitted. You can add more screenshots or comments to it any time.
+            </p>
+          </div>
+          <Link
+            href={`/p/${token}`}
+            className={cn(buttonVariants({ size: "lg" }), "mt-6 h-11 w-full text-base")}
+          >
+            Back to my requests
+          </Link>
+        </Card>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-xl space-y-6 p-8 text-base">
-      <div>
-        <h1 className="text-2xl font-semibold">Report something</h1>
+    <form onSubmit={handleSubmit} className="mx-auto max-w-xl space-y-6 p-6 py-10 text-base sm:p-8">
+      <div className="space-y-2">
+        <Link
+          href={`/p/${token}`}
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" />
+          Back
+        </Link>
+        <h1 className="title-face text-4xl">Report something</h1>
+        <p className="text-muted-foreground">
+          A short title is enough to start. Screenshots help a lot — you can paste one straight into
+          this form.
+        </p>
       </div>
 
-      <PasteCaptureZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment}>
-        <div className="space-y-2">
-          <Label htmlFor="title" className="text-base">
-            Title
-          </Label>
-          <Input
-            id="title"
-            required
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="The login button does nothing"
-            className="h-10 text-base"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="description" className="text-base">
-            Description
-          </Label>
-          <textarea
-            id="description"
-            rows={4}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-            placeholder="What happened? What did you expect instead?"
-          />
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
+      <Card className="space-y-5 p-5 sm:p-6">
+        <PasteCaptureZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment}>
           <div className="space-y-2">
-            <Label htmlFor="type" className="text-base">
-              Type
+            <Label htmlFor="title" className="text-base">
+              Title
             </Label>
-            <select
-              id="type"
-              value={type}
-              onChange={(event) => setType(event.target.value as typeof type)}
-              className={SELECT_CLASSNAME}
-            >
-              {workItemTypeEnum.enumValues.map((value) => (
-                <option key={value} value={value}>
-                  {WORK_ITEM_TYPE_LABELS[value]}
-                </option>
-              ))}
-            </select>
+            <Input
+              id="title"
+              required
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="The login button does nothing"
+              className="h-11 text-base"
+            />
           </div>
+
           <div className="space-y-2">
-            <Label htmlFor="impact" className="text-base">
-              Impact
+            <Label htmlFor="description" className="text-base">
+              Description
+              <span className="ml-1 text-sm font-normal text-muted-foreground">(optional)</span>
             </Label>
-            <select
-              id="impact"
-              value={clientImpact}
-              onChange={(event) => setClientImpact(event.target.value as typeof clientImpact)}
-              className={SELECT_CLASSNAME}
-            >
-              {clientImpactEnum.enumValues.map((value) => (
-                <option key={value} value={value}>
-                  {CLIENT_IMPACT_LABELS[value]}
-                </option>
-              ))}
-            </select>
+            <textarea
+              id="description"
+              rows={4}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              className="w-full rounded-lg border border-input bg-card px-3 py-2.5 text-base shadow-xs transition-colors outline-none placeholder:text-muted-foreground hover:border-ring/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 dark:bg-input/25"
+              placeholder="What happened? What did you expect instead?"
+            />
           </div>
-        </div>
-      </PasteCaptureZone>
 
-      <VoiceRecorder projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
-      <FileAttachmentZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="type" className="text-base">
+                Type
+              </Label>
+              <Select
+                id="type"
+                value={type}
+                onChange={(event) => setType(event.target.value as typeof type)}
+                className="h-11 text-base"
+              >
+                {workItemTypeEnum.enumValues.map((value) => (
+                  <option key={value} value={value}>
+                    {WORK_ITEM_TYPE_LABELS[value]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="impact" className="text-base">
+                Impact
+              </Label>
+              <Select
+                id="impact"
+                value={clientImpact}
+                onChange={(event) => setClientImpact(event.target.value as typeof clientImpact)}
+                className="h-11 text-base"
+              >
+                {clientImpactEnum.enumValues.map((value) => (
+                  <option key={value} value={value}>
+                    {CLIENT_IMPACT_LABELS[value]}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        </PasteCaptureZone>
+      </Card>
 
-      <Button type="submit" size="lg" disabled={submitting}>
-        {submitting ? "Submitting…" : "Submit"}
-      </Button>
+      <div className="space-y-4">
+        <VoiceRecorder projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
+        <FileAttachmentZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
+      </div>
+
       {error && (
-        <p role="alert" className="text-destructive">
+        <p
+          role="alert"
+          className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-destructive"
+        >
           {error}
         </p>
       )}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" size="lg" className="h-11 px-6 text-base" disabled={submitting}>
+          {submitting ? "Submitting…" : "Submit request"}
+        </Button>
+        <Link
+          href={`/p/${token}`}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "lg" }),
+            "h-11 text-base text-muted-foreground",
+          )}
+        >
+          Cancel
+        </Link>
+      </div>
     </form>
   );
 }
