@@ -10,11 +10,7 @@ import { expect, test } from "@playwright/test";
 const OWNER_EMAIL = "owner@example.com";
 const OWNER_PASSWORD = "changeme123";
 
-test("anonymous client can submit a request with a pasted screenshot in one sitting", async ({
-  page,
-  request,
-  browser,
-}) => {
+test("anonymous client can submit a request with a pasted screenshot in one sitting", async ({ request, browser }) => {
   const loginResponse = await request.post("/api/auth/login", {
     data: { email: OWNER_EMAIL, password: OWNER_PASSWORD },
   });
