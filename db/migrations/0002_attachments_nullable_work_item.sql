@@ -1,0 +1,3 @@
+ALTER TABLE "task_drop"."attachments" ALTER COLUMN "work_item_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "task_drop"."attachments" ADD COLUMN "project_id" uuid NOT NULL;--> statement-breakpoint
+ALTER TABLE "task_drop"."attachments" ADD CONSTRAINT "attachments_project_id_projects_id_fk" FOREIGN KEY ("project_id") REFERENCES "task_drop"."projects"("id") ON DELETE no action ON UPDATE no action;

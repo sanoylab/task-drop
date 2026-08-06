@@ -2,12 +2,19 @@ import { integer, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { taskDrop, attachmentKindEnum, transcriptStatusEnum, uploadStatusEnum } from "./_schema";
 import { workItems } from "./workItems";
 import { comments } from "./comments";
+import { projects } from "./projects";
 
 export const attachments = taskDrop.table("attachments", {
   id: uuid("id").primaryKey().defaultRandom(),
-  workItemId: uuid("work_item_id")
+  // Nullable: a client pastes a screenshot into the "new item" form before
+  // the work item exists (immediate upload for responsive UX — SPEC.md's
+  // capture UX). projectId is always set so access can be scoped and the
+  // attachment can be found again before it's linked to a work item.
+  // Not in SPEC.md's literal attachments column list — see docs/decisions.md.
+  projectId: uuid("project_id")
     .notNull()
-    .references(() => workItems.id),
+    .references(() => projects.id),
+  workItemId: uuid("work_item_id").references(() => workItems.id),
   commentId: uuid("comment_id").references(() => comments.id),
   kind: attachmentKindEnum("kind").notNull(),
   fileName: text("file_name").notNull(),

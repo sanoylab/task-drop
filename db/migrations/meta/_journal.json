@@ -15,6 +15,13 @@
       "when": 1785986248585,
       "tag": "0001_work_item_search_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785988523564,
+      "tag": "0002_attachments_nullable_work_item",
+      "breakpoints": true
     }
   ]
 }

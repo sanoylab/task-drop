@@ -299,3 +299,25 @@ controls, covering: valid owner cookie -> `{role: "owner"}`; no cookie ->
 `null`; garbage cookie -> `null`. The client-cookie branch is intentionally
 untested until Phase 4 implements it — there's nothing to assert yet
 beyond "returns null," which the no-cookie case already covers.
+
+## 2026-08-05 — P3.2: `attachments.workItemId` nullable, `attachments.projectId` added
+
+SPEC.md's literal `attachments` column list is `id, workItemId, commentId,
+kind, ...` with no `projectId` and no hint that `workItemId` is optional.
+But SPEC.md's client submit flow is explicit: "The submit form is short:
+Title, Description, Type, Impact, attachments" — the attachment is pasted
+and uploaded (P3.5's immediate-thumbnail UX) *while filling out the form
+that creates the work item*, before that work item's row exists. The
+two-phase upload flow (P3.2 presign, P3.3 complete) has to create the
+`attachments` row at presign time, which is necessarily before the work
+item insert. So `workItemId` must be nullable, and the eventual work-item
+creation (P4.5) links pre-uploaded attachments by id.
+
+With `workItemId` sometimes null, something still has to scope the
+attachment to a project for access control (`requireProjectAccess`) and so
+it can be found again to link — hence `projectId`, `notNull`, set once at
+presign time and never changed. `commentId` stays nullable and unrelated
+(comment attachments always have a work item already).
+
+Migration `0002_attachments_nullable_work_item.sql`: drops the `NOT NULL`
+on `work_item_id`, adds `project_id uuid NOT NULL` + FK to `projects.id`.
