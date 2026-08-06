@@ -825,3 +825,28 @@ satisfied since P3.5/P3.8: both `PasteCaptureZone` and `FileAttachmentZone`
 have a file-input button alongside their drop zone. Left `aria-live` on
 toasts genuinely undone: no toast system exists yet (that's P5.3/P6.5's
 job) — nothing to retrofit without inventing the feature early.
+
+## 2026-08-05 — P4.8: access-link revocation e2e, second required critical path
+
+`e2e/access-link-revocation.spec.ts` mirrors `anonymous-submit.spec.ts`'s
+approach (real owner API for setup, no DB backdoor): creates a project +
+link, visits `/p/{token}` as a fresh anonymous client and confirms 200 (the
+first-ever visit lands on `IdentityGate`'s capture form, not the project
+content — adjusted the assertion after the first run failed on that, since
+the form appearing is itself proof the page loaded, not a rendering bug),
+revokes the link through the owner's real revoke endpoint, then reloads the
+exact same URL in the exact same browser context (one that already holds a
+valid client-session cookie from the first visit) and asserts a 404. That
+last part is the actual point of the test — it proves revocation is checked
+live against the DB on every request (P4.2's design), not just at cookie-
+issue time, since the cookie itself is untouched between the two visits.
+
+Also added direct unit coverage for `canAccessWorkItem()` (owner/canViewAll/
+scoped-match/scoped-mismatch/null-accessLinkId cases) — it was previously
+only exercised indirectly through the comments route test. Between this,
+P4.2's `requireProjectAccess` suite (revoked/expired/wrong-project/garbage-
+cookie), and `resolveAccessLinkByToken`'s own tests, access scoping now has
+direct unit coverage at every layer (token resolution, project-level grant,
+per-item grant) plus both required e2e paths — SPEC.md's testing philosophy
+("cover access scoping and the upload path thoroughly") for Phase 4 is
+satisfied. Phase 4 is complete.
