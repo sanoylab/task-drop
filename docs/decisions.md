@@ -144,3 +144,14 @@ re-running against an already-migrated database is a no-op (drizzle tracks
 applied migrations in its own `drizzle.__drizzle_migrations` table, which is
 drizzle-kit's bookkeeping, not app data, so it living outside `task_drop` is
 fine and out of scope for the `schemaFilter` restriction).
+
+## 2026-08-05 — Added `tsx` as a devDependency to run TS scripts outside Next
+
+`db/seed.ts` (P1.8) needs to run standalone via `npm run seed`, outside
+Next's own bundler/SWC. `tsx` was already present as a transitive dependency
+of `drizzle-kit`, but relying on an unlisted transitive binary being on
+`PATH` is fragile — a lockfile bump could drop it. Pinned it explicitly as a
+devDependency at the version already in `node_modules` (`4.23.8`). It's
+build/dev tooling only, not a runtime dependency, in the same spirit as
+`drizzle-kit` itself; flagging here since it isn't named in CLAUDE.md's
+stack list.

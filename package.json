@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "seed": "tsx db/seed.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -37,6 +38,7 @@
     "eslint-config-next": "15.5.22",
     "shadcn": "^4.16.1",
     "tailwindcss": "^4",
+    "tsx": "^4.23.8",
     "typescript": "^5",
     "vitest": "^4.1.10"
   }
