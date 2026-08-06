@@ -259,3 +259,19 @@ with a temporary scratch page under `(owner)/`: no cookie -> 307 to
 `requireOwnerSession`-equivalent 401 JSON for owner-scoped API routes isn't
 exercised yet since none exist before P2.4 — `getOwnerSession()` (the same
 single read point the layout uses) is ready for those routes to call.
+
+## 2026-08-05 — P2.7: status transition map is permissive any-to-any, not a linear workflow
+
+SPEC.md defines the six statuses but doesn't dictate which transitions
+between them are legal — that's left to me. Later phases make the intent
+clear: P5.2's Kanban board has drag-and-drop between any columns, and
+P5.5's keyboard shortcuts let the owner jump straight to any status with a
+single `1`-`6` keypress on the focused item. Neither reads as "must pass
+through certain states in order." Made `ALLOWED_TRANSITIONS` allow every
+status to move to every other status, disallowing only a no-op
+self-transition (nothing to log, and drag-dropping an item back onto its
+own column shouldn't write a spurious activity event). Still an explicit,
+single-source-of-truth map as `PLAN.md` asks for — not because the
+permission check is complex today, but so a real workflow restriction
+(e.g. "can't skip straight from `new` to `done`") could be added in one
+place later without touching every call site.
