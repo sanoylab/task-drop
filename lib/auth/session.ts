@@ -1,4 +1,5 @@
 import { jwtVerify, SignJWT } from "jose";
+import { cookies } from "next/headers";
 
 export const OWNER_SESSION_COOKIE = "td_owner_session";
 const ALG = "HS256";
@@ -36,4 +37,14 @@ export async function verifyOwnerSessionToken(token: string): Promise<OwnerSessi
   } catch {
     return null;
   }
+}
+
+// Single read point for the owner session cookie — Server Components/layouts
+// and Route Handlers both call this rather than reading the cookie
+// themselves. See CLAUDE.md's "enforce scoping in one place" convention.
+export async function getOwnerSession(): Promise<OwnerSession | null> {
+  const store = await cookies();
+  const token = store.get(OWNER_SESSION_COOKIE)?.value;
+  if (!token) return null;
+  return verifyOwnerSessionToken(token);
 }

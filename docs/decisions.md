@@ -242,3 +242,20 @@ time, matches a real bcrypt hash's shape — would have caught this
 immediately instead of a silent, confusing 401. Verified the full flow
 manually end to end (curl against a real `next start`): wrong password ->
 401, correct password -> 200 + session cookie, logout -> cookie cleared.
+
+## 2026-08-05 — P2.3: login page moved out of the `(owner)` route group
+
+CLAUDE.md's directory layout says `app/(owner)/` holds "owner-authenticated
+pages"; P2.2 put `/login` there as a starting point. Adding the P2.3 auth
+gate as `app/(owner)/layout.tsx` (redirects to `/login` when there's no
+owner session) would apply to every page in that group — including `/login`
+itself, which would redirect to itself in an infinite loop, since it's the
+one page that must render *without* a session. Moved it to a plain
+`app/login/page.tsx` outside any group (route groups don't affect the URL,
+so it's still `/login`) so the gate only ever covers pages that actually
+require a session. Verified both directions against a real `next start`
+with a temporary scratch page under `(owner)/`: no cookie -> 307 to
+`/login`; with a valid session cookie -> 200 and the page renders.
+`requireOwnerSession`-equivalent 401 JSON for owner-scoped API routes isn't
+exercised yet since none exist before P2.4 — `getOwnerSession()` (the same
+single read point the layout uses) is ready for those routes to call.
