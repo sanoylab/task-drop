@@ -122,3 +122,25 @@ implement features the spec requires elsewhere:
    kept in sync by triggers written directly in the P1.6 migration SQL
    (trigger logic isn't expressible in Drizzle's schema DSL). Wired up for
    real querying in P5.6 per PLAN.md.
+
+## 2026-08-05 — P1.6 migration: CREATE SCHEMA IF NOT EXISTS, hand-written search triggers
+
+`drizzle-kit generate` emits `CREATE SCHEMA "task_drop";` (no `IF NOT
+EXISTS`) — changed it by hand in `0000_lumpy_virginia_dare.sql` per
+CLAUDE.md's explicit requirement. `0001_work_item_search_trigger.sql` (a
+`drizzle-kit generate --custom` empty migration, hand-filled) adds
+`task_drop.refresh_work_item_search(work_item_id)` — a single
+`plpgsql` function that recomputes one row of `work_item_search` from a
+`LEFT JOIN` across `work_items`/non-deleted `comments`/non-deleted
+`done`-transcript `attachments`, weighted A/B/C (title/description/
+comment+transcript text) — plus three `AFTER` triggers (on `work_items`,
+`comments`, `attachments`) that call it whenever the indexed columns
+change, and a GIN index on `search_vector`. Verified end to end against the
+Docker Postgres: inserting a work item populates `work_item_search`
+immediately, adding a comment updates the same row to include the comment's
+text, and a `to_tsquery` match on a word that only appears in the comment
+finds the item. `npm run db:migrate` (`drizzle-kit migrate`) is idempotent —
+re-running against an already-migrated database is a no-op (drizzle tracks
+applied migrations in its own `drizzle.__drizzle_migrations` table, which is
+drizzle-kit's bookkeeping, not app data, so it living outside `task_drop` is
+fine and out of scope for the `schemaFilter` restriction).

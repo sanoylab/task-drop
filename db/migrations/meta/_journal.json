@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1785986230939,
+      "tag": "0000_lumpy_virginia_dare",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1785986248585,
+      "tag": "0001_work_item_search_trigger",
+      "breakpoints": true
+    }
+  ]
+}
