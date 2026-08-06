@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { activityEvents, workItems, workItemStatusEnum } from "@/db/schema";
+import { maybeSendStatusChangeEmail } from "@/lib/email/statusChangeEmail";
 
 export type WorkItemStatus = (typeof workItemStatusEnum.enumValues)[number];
 
@@ -33,7 +34,7 @@ export class InvalidTransitionError extends Error {
 }
 
 export async function transitionWorkItemStatus(id: string, toStatus: WorkItemStatus, actor: string) {
-  return db.transaction(async (tx) => {
+  const updated = await db.transaction(async (tx) => {
     const [current] = await tx
       .select()
       .from(workItems)
@@ -47,7 +48,7 @@ export async function transitionWorkItemStatus(id: string, toStatus: WorkItemSta
     const closing = CLOSED_STATUSES.includes(toStatus);
     const reopening = CLOSED_STATUSES.includes(current.status) && !closing;
 
-    const [updated] = await tx
+    const [row] = await tx
       .update(workItems)
       .set({
         status: toStatus,
@@ -65,6 +66,19 @@ export async function transitionWorkItemStatus(id: string, toStatus: WorkItemSta
       toValue: toStatus,
     });
 
-    return updated;
+    return row;
   });
+
+  if (updated) {
+    // Best-effort, outside the transaction (already committed) and never
+    // allowed to fail the status change itself — a broken email provider
+    // shouldn't block triage.
+    try {
+      await maybeSendStatusChangeEmail(updated);
+    } catch {
+      // swallowed deliberately; see comment above.
+    }
+  }
+
+  return updated;
 }

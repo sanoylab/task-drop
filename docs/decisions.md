@@ -1125,3 +1125,47 @@ row appeared, backdated it past the coalesce window, hit `/api/notify/
 flush` with a temporarily-set `CRON_SECRET`, and confirmed it flipped to
 sent (via the real no-op path, since no `NTFY_TOPIC` is configured
 locally).
+
+## 2026-08-06 — P6.3: EmailSender interface, console default + Resend, fired on close/ready-to-test
+
+Same `Notifier`-shaped split as P6.2, one level up the stack: an
+`EmailSender` interface (`lib/email/emailSender.ts`) with a
+`ConsoleEmailSender` default (logs `to`/`subject`/`body`, no network call,
+no env vars required — this is what runs against this repo's `.env.local`,
+which has no `RESEND_API_KEY`) and a `ResendEmailSender` (plain `fetch`
+POST to `https://api.resend.com/emails`, zero new npm dependency, same
+rationale as `NtfyNotifier`). `getEmailSender()` only picks Resend when
+*both* `RESEND_API_KEY` and `EMAIL_FROM` are set; either missing falls back
+to console, matching the "safe by default in dev" pattern used everywhere
+else in this codebase.
+
+`maybeSendStatusChangeEmail` fires only for `ready_to_test`/`done` (the two
+states SPEC.md calls out as worth telling a client about) and only when
+the work item has a `submittedByEmail` — most items are owner-created and
+have none. Wired into `transitionWorkItemStatus` (`lib/workItems/
+transitions.ts`): the DB transaction is captured into `updated` and
+committed first, then the email call happens *outside* the transaction,
+wrapped in a swallowed try/catch. Deliberate ordering: a broken or slow
+email provider must never roll back or block a real status change — the
+transition is the thing that matters, the email is a courtesy.
+
+Verified two ways: `lib/workItems/transitions.test.ts` spies on
+`console.log` (not a mock of `lib/email`) to exercise the real, unmocked
+path `transitionWorkItemStatus` → `getEmailSender()` → `ConsoleEmailSender`
+end to end; and a real-browser pass against `next build && next start`
+(owner session cookie minted directly, same pattern as every other task
+this session) confirmed a real `POST /api/work-items/{id}/status` to
+`done` produced a real `[email] to=... subject=...` line in the running
+server's stdout.
+
+Also fixed a pre-existing flaky test surfaced by running the full suite:
+`lib/notify/service.test.ts` assumed a pristine DB for
+`flushPendingNotifications()`, which operates globally by design (matching
+production) — real, legitimately-queued rows from other tests' e2e runs
+against this shared dev DB could age past the coalesce window and get
+flushed during an unrelated test. Added a `beforeEach` that clears all
+*unsent* `notification_events` rows before every test in that file (safe:
+it's a pure ephemeral queue, not user content) rather than scoping
+individual assertions, since several of that file's other tests
+(`sentCount` counts, `toHaveBeenCalledTimes`) were equally exposed to the
+same global-side-effect problem.

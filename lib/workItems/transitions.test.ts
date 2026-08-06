@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db/client";
 import { activityEvents, projects, workItemSearch, workItems } from "@/db/schema";
 import { createWorkItem } from "./service";
@@ -123,5 +123,43 @@ describe("transitionWorkItemStatus", () => {
       "owner@example.com",
     );
     expect(result).toBeNull();
+  });
+
+  // P6.3: transitioning into ready_to_test/done best-effort emails the
+  // submitter (console sender by default — no RESEND_API_KEY in this repo's
+  // .env.local). Spying on console.log rather than mocking lib/email
+  // exercises the real wiring transitionWorkItemStatus -> getEmailSender()
+  // end to end, not just that some function got called.
+  it("emails the submitter (console sender) when transitioning to done", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const [project] = await db
+      .insert(projects)
+      .values({ name: `Test ${randomUUID()}`, code: `T${randomUUID().slice(0, 8).toUpperCase()}` })
+      .returning();
+    createdProjectIds.push(project.id);
+    const item = await createWorkItem({
+      projectId: project.id,
+      title: "Test item",
+      type: "bug",
+      submittedByEmail: "jordan@example.com",
+    });
+
+    await transitionWorkItemStatus(item.id, "done", "owner@example.com");
+
+    expect(logSpy).toHaveBeenCalledOnce();
+    const [line] = logSpy.mock.calls[0];
+    expect(line).toContain("jordan@example.com");
+    expect(line).toContain(item.shortRef);
+    logSpy.mockRestore();
+  });
+
+  it("does not email when the item has no submittedByEmail", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const item = await createTestItem();
+
+    await transitionWorkItemStatus(item.id, "done", "owner@example.com");
+
+    expect(logSpy).not.toHaveBeenCalled();
+    logSpy.mockRestore();
   });
 });

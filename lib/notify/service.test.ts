@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { eq, isNull } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { notificationEvents, projects } from "@/db/schema";
 import { db } from "@/lib/db/client";
 
@@ -13,6 +13,16 @@ const { queueNotification, flushPendingNotifications } = await import("./service
 
 describe("lib/notify/service", () => {
   const createdProjectIds: string[] = [];
+
+  beforeEach(async () => {
+    // flushPendingNotifications() operates globally by design (matching
+    // production), so any unsent row left behind by other test/e2e runs
+    // against this shared dev DB would otherwise leak into these
+    // assertions (extra send() calls, inflated sentCount). Pending rows
+    // are a pure ephemeral queue, not meaningful data, so clearing unsent
+    // ones before each test is safe and gives every test a clean slate.
+    await db.delete(notificationEvents).where(isNull(notificationEvents.sentAt));
+  });
 
   afterEach(async () => {
     vi.clearAllMocks();
