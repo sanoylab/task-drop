@@ -1,6 +1,6 @@
 import { and, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { attachments, workItems, workItemSearch } from "@/db/schema";
+import { attachments, projects, workItems, workItemSearch } from "@/db/schema";
 import { generateShortRef } from "./shortRef";
 import type { BoardFilter, CreateWorkItemInput, UpdateWorkItemInput } from "./schemas";
 
@@ -31,7 +31,19 @@ export async function listWorkItemsByProjectAndAccessLink(projectId: string, acc
 // inherently single-project (the client-facing pages, which never need a
 // cross-project view).
 export async function listWorkItemsForBoard(filters: BoardFilter) {
-  const conditions: SQL[] = [isNull(workItems.deletedAt)];
+  const conditions: SQL[] = [
+    isNull(workItems.deletedAt),
+    // Belt and braces alongside deleteProject()'s cascade. The cascade stamps
+    // work items at delete time, but it cannot reach projects deleted before
+    // it existed — and any future path that soft-deletes a project without
+    // cascading would silently resurrect its items on the board.
+    exists(
+      db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, workItems.projectId), isNull(projects.deletedAt))),
+    ),
+  ];
 
   if (filters.projectId) conditions.push(eq(workItems.projectId, filters.projectId));
   if (filters.type) conditions.push(eq(workItems.type, filters.type));

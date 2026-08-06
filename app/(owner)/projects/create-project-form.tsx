@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -35,27 +37,41 @@ export function CreateProjectForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-2">
-      <div className="flex items-end gap-2">
-        <div className="flex-1 space-y-2">
-          <Label htmlFor="project-name">New project</Label>
-          <Input
-            id="project-name"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Acme Website Redesign"
-          />
-        </div>
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Creating…" : "Create"}
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
-    </form>
+    <Card>
+      <form onSubmit={handleSubmit}>
+        <CardHeader>
+          <CardTitle>New project</CardTitle>
+          <CardDescription>
+            Each project gets its own share link you can send to a client.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-56 flex-1 space-y-2">
+              <Label htmlFor="project-name" className="text-muted-foreground">
+                Project name
+              </Label>
+              <Input
+                id="project-name"
+                required
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Acme Website Redesign"
+                className="h-9"
+              />
+            </div>
+            <Button type="submit" size="lg" disabled={submitting}>
+              <Plus className="size-4" />
+              {submitting ? "Creating…" : "Create"}
+            </Button>
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </CardContent>
+      </form>
+    </Card>
   );
 }

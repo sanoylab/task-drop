@@ -2,7 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Link2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { listAccessLinks } from "@/lib/accessLinks/service";
@@ -61,71 +65,115 @@ export function AccessLinksClient({ projectId, initialAccessLinks }: AccessLinks
   return (
     <div className="space-y-6">
       {shareUrl && (
-        <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4">
-          <p className="text-sm font-medium">Share this link now — it won&apos;t be shown again.</p>
-          <Input readOnly value={shareUrl} onFocus={(event) => event.currentTarget.select()} />
+        <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-4">
+          <p className="flex items-center gap-2 text-sm font-medium text-primary">
+            <Link2 className="size-4" />
+            Share this link now — it won&apos;t be shown again.
+          </p>
+          <Input
+            readOnly
+            value={shareUrl}
+            onFocus={(event) => event.currentTarget.select()}
+            className="h-9 bg-card font-mono text-xs"
+          />
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="space-y-2">
-          <Label htmlFor="access-link-label">Label</Label>
-          <Input
-            id="access-link-label"
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-            placeholder="Ministry UAT team"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="access-link-expires">Expires (optional)</Label>
-          <Input
-            id="access-link-expires"
-            type="date"
-            value={expiresAt}
-            onChange={(event) => setExpiresAt(event.target.value)}
-          />
-        </div>
-        <Label className="w-fit">
-          <input
-            type="checkbox"
-            checked={canViewAllItems}
-            onChange={(event) => setCanViewAllItems(event.target.checked)}
-          />
-          Can view all items in this project
-        </Label>
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Creating…" : "Create access link"}
-        </Button>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </form>
+      <Card>
+        <form onSubmit={handleSubmit}>
+          <CardHeader>
+            <CardTitle>New access link</CardTitle>
+            <CardDescription>
+              Anyone with the link can submit requests — no account required.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="access-link-label">Label</Label>
+                <Input
+                  id="access-link-label"
+                  value={label}
+                  onChange={(event) => setLabel(event.target.value)}
+                  placeholder="Ministry UAT team"
+                  className="h-9"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="access-link-expires">Expires (optional)</Label>
+                <Input
+                  id="access-link-expires"
+                  type="date"
+                  value={expiresAt}
+                  onChange={(event) => setExpiresAt(event.target.value)}
+                  className="h-9"
+                />
+              </div>
+            </div>
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm font-medium">
+              <Checkbox
+                checked={canViewAllItems}
+                onChange={(event) => setCanViewAllItems(event.target.checked)}
+              />
+              Can view all items in this project
+            </label>
+            {error && (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
+            <Button type="submit" disabled={submitting}>
+              {submitting ? "Creating…" : "Create access link"}
+            </Button>
+          </CardContent>
+        </form>
+      </Card>
 
       {initialAccessLinks.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No access links yet. Create one above.</p>
+        <Card className="flex flex-col items-center gap-2 border-dashed p-10 text-center">
+          <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
+            <Link2 className="size-5" />
+          </span>
+          <p className="font-medium">No access links yet</p>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Create one above and send it to your client to start collecting requests.
+          </p>
+        </Card>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border">
-          {initialAccessLinks.map((link) => (
-            <li key={link.id} className="flex items-center justify-between gap-4 p-4">
-              <div>
-                <p className="font-medium">{link.label || "Untitled link"}</p>
-                <p className="text-xs text-muted-foreground">
-                  {link.canViewAllItems ? "Can view all items" : "Submit only"}
-                  {link.expiresAt ? ` · expires ${new Date(link.expiresAt).toLocaleDateString()}` : ""}
-                  {link.revokedAt ? " · revoked" : ""}
-                </p>
-              </div>
-              {!link.revokedAt && (
-                <Button type="button" variant="outline" size="sm" onClick={() => handleRevoke(link.id)}>
-                  Revoke
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
+        <Card className="overflow-hidden p-0">
+          <ul className="divide-y divide-border">
+            {initialAccessLinks.map((link) => (
+              <li key={link.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="truncate font-medium">{link.label || "Untitled link"}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={link.canViewAllItems ? "default" : "neutral"} size="sm">
+                      {link.canViewAllItems ? "Can view all items" : "Submit only"}
+                    </Badge>
+                    {link.expiresAt && (
+                      <Badge variant="outline" size="sm">
+                        Expires {new Date(link.expiresAt).toLocaleDateString()}
+                      </Badge>
+                    )}
+                    {link.revokedAt && (
+                      <Badge variant="destructive" size="sm">
+                        Revoked
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+                {!link.revokedAt && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => handleRevoke(link.id)}>
+                    Revoke
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </div>
   );
