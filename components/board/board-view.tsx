@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clientImpactEnum, workItemStatusEnum, workItemTypeEnum } from "@/db/schema";
 import { ItemDetailPanel } from "@/components/board/item-detail-panel";
 import { KanbanBoard } from "@/components/board/kanban-board";
+import { QuickAddItemDialog } from "@/components/board/quick-add-item-dialog";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useBulkChangeStatus } from "@/lib/board/useBulkChangeStatus";
 import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
 import { useWorkItemsBoard } from "@/lib/board/useWorkItemsBoard";
@@ -14,6 +16,12 @@ import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } 
 type Status = (typeof workItemStatusEnum.enumValues)[number];
 
 type Project = { id: string; name: string; code: string };
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
 
 const CONTROL_CLASSNAME =
   "h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -27,9 +35,60 @@ export function BoardView({ projects }: { projects: Project[] }) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [bulkStatus, setBulkStatus] = useState<Status>("in_progress");
+  const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const { data: items, isLoading, isError } = useWorkItemsBoard(filters);
   const changeStatus = useChangeWorkItemStatus();
   const bulkChangeStatus = useBulkChangeStatus();
+
+  // SPEC.md's board shortcut set: "n new, / search, j/k navigate, Esc
+  // close, 1 to 6 set status on the focused item." Single-key shortcuts are
+  // ignored while typing in any input/select/textarea so they don't fire
+  // while filtering or filling in the quick-add form.
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        if (selectedItemId || quickAddOpen) return; // each dialog closes itself
+        setFocusedItemId(null);
+        return;
+      }
+
+      if (isEditableTarget(event.target)) return;
+
+      if (event.key === "n") {
+        event.preventDefault();
+        setQuickAddOpen(true);
+        return;
+      }
+
+      if (event.key === "/") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if ((event.key === "j" || event.key === "k") && items && items.length > 0) {
+        event.preventDefault();
+        setFocusedItemId((current) => {
+          const currentIndex = items.findIndex((item) => item.id === current);
+          const nextIndex =
+            event.key === "j" ? Math.min(currentIndex + 1, items.length - 1) : Math.max(currentIndex - 1, 0);
+          return items[nextIndex]?.id ?? items[0].id;
+        });
+        return;
+      }
+
+      if (["1", "2", "3", "4", "5", "6"].includes(event.key) && focusedItemId) {
+        event.preventDefault();
+        const status = workItemStatusEnum.enumValues[Number(event.key) - 1];
+        if (status) changeStatus.mutate({ id: focusedItemId, status });
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [items, focusedItemId, selectedItemId, quickAddOpen, changeStatus]);
 
   function toggleChecked(id: string) {
     setCheckedIds((prev) => {
@@ -125,6 +184,7 @@ export function BoardView({ projects }: { projects: Project[] }) {
         />
 
         <input
+          ref={searchInputRef}
           aria-label="Search title and description"
           className={CONTROL_CLASSNAME}
           placeholder="Search"
@@ -142,6 +202,9 @@ export function BoardView({ projects }: { projects: Project[] }) {
         </label>
 
         <div className="ml-auto flex gap-1">
+          <Button type="button" size="sm" onClick={() => setQuickAddOpen(true)}>
+            New
+          </Button>
           <Button
             type="button"
             variant={view === "kanban" ? "default" : "outline"}
@@ -165,6 +228,7 @@ export function BoardView({ projects }: { projects: Project[] }) {
           items={items}
           onStatusChange={(id, status) => changeStatus.mutate({ id, status })}
           onSelectItem={setSelectedItemId}
+          focusedItemId={focusedItemId}
         />
       )}
 
@@ -210,7 +274,13 @@ export function BoardView({ projects }: { projects: Project[] }) {
 
           <ul className="divide-y divide-border rounded-lg border border-border">
             {items.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 p-4 hover:bg-muted">
+              <li
+                key={item.id}
+                className={cn(
+                  "flex items-center gap-3 p-4 hover:bg-muted",
+                  focusedItemId === item.id && "bg-muted ring-2 ring-inset ring-ring",
+                )}
+              >
                 <input
                   type="checkbox"
                   checked={checkedIds.has(item.id)}
@@ -240,6 +310,13 @@ export function BoardView({ projects }: { projects: Project[] }) {
       )}
 
       {selectedItemId && <ItemDetailPanel itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />}
+      {quickAddOpen && (
+        <QuickAddItemDialog
+          projects={projects}
+          defaultProjectId={filters.projectId}
+          onClose={() => setQuickAddOpen(false)}
+        />
+      )}
     </div>
   );
 }

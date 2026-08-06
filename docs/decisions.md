@@ -979,3 +979,39 @@ not matching P5.3's pattern here. Verified end to end in a real browser:
 selected two items via checkboxes in List view, applied a bulk status
 change, and confirmed both moved into the correct Kanban column after
 switching views.
+
+## 2026-08-06 — P5.5: keyboard shortcuts, and what "n" (new) means for an owner who mostly triages
+
+SPEC.md's shortcut list ("n new, / search, j/k navigate, Esc close, 1 to 6
+set status on the focused item") assumes a "new" destination that doesn't
+exist anywhere else in this app — the owner's role per CLAUDE.md's access
+model is triage, not authoring; every work item so far has come from a
+client's submit form. Rather than skip the shortcut, built a minimal
+`QuickAddItemDialog` (project + title + type only, no description/impact/
+attachments — those stay the client submit form's job) so `n` has a real,
+legitimate destination: the owner occasionally needs to log something
+themselves (an internally-noticed bug nobody reported), and standard
+kanban-tool convention (Linear, GitHub Projects) treats "n"/"c" as create-
+new-issue unambiguously enough to commit to that reading.
+
+Every single-key shortcut (`n`, `/`, `j`, `k`, `1`-`6`) checks
+`isEditableTarget` first and no-ops while focus is inside any input/
+textarea/select/contenteditable — otherwise typing "n" while filtering by
+submitter, or "1" while composing a title, would hijack normal typing.
+Verified this explicitly in a real browser (typed "n" into the search box,
+confirmed the quick-add dialog did NOT open), not just typechecked. `j`/`k`
+track a `focusedItemId` against the same flat, already-filtered `items`
+array both Kanban and List render from, so navigation order matches the
+visual list contents. Escape is layered: `ItemDetailPanel` and
+`QuickAddItemDialog` each own their own Escape-closes-self handler; the
+board's own global handler explicitly no-ops when either is open (checked
+via closure state at the moment the listener fired) so they don't fight
+over the same keypress, and only clears the `j`/`k` focus highlight when
+neither dialog is open.
+
+Verified `j`/`k` navigation by DOM row *index*, not text content — this
+session's own accumulated dev-DB test debris (several items literally
+titled "Checkout button is unresponsive on mobile Safari" from repeated
+e2e/scratch runs) made a text-based check ambiguous on the first pass, a
+good reminder that duplicate-looking rows in this environment are almost
+always leftover verification data, not a rendering bug.

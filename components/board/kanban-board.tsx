@@ -12,6 +12,7 @@ type KanbanBoardProps = {
   items: BoardWorkItem[];
   onStatusChange: (id: string, status: Status) => void;
   onSelectItem: (id: string) => void;
+  focusedItemId?: string | null;
 };
 
 // SPEC.md: "Kanban grouped by status with drag and drop." Native HTML5 DnD
@@ -21,7 +22,7 @@ type KanbanBoardProps = {
 // keyboard-reachable alternative (SPEC.md's accessibility list) — it fires
 // the exact same status change a successful drop would, so neither path is
 // a second-class citizen.
-export function KanbanBoard({ items, onStatusChange, onSelectItem }: KanbanBoardProps) {
+export function KanbanBoard({ items, onStatusChange, onSelectItem, focusedItemId }: KanbanBoardProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<Status | null>(null);
 
@@ -62,7 +63,10 @@ export function KanbanBoard({ items, onStatusChange, onSelectItem }: KanbanBoard
                 draggable
                 onDragStart={() => setDraggedId(item.id)}
                 onDragEnd={() => setDraggedId(null)}
-                className="space-y-1.5 rounded-lg border border-border bg-background p-2 text-sm shadow-sm"
+                className={cn(
+                  "space-y-1.5 rounded-lg border border-border bg-background p-2 text-sm shadow-sm",
+                  focusedItemId === item.id && "ring-2 ring-ring",
+                )}
               >
                 <button
                   type="button"
