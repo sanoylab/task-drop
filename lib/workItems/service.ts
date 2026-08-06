@@ -1,6 +1,6 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { workItems } from "@/db/schema";
+import { attachments, workItems } from "@/db/schema";
 import { generateShortRef } from "./shortRef";
 import type { CreateWorkItemInput, UpdateWorkItemInput } from "./schemas";
 
@@ -51,6 +51,31 @@ export async function createWorkItem(input: CreateWorkItemInput) {
         environment: input.environment,
       })
       .returning();
+
+    if (input.attachmentIds?.length) {
+      // Scoped to this project and still-unlinked so a client can't hijack
+      // another item's (or another project's) attachment by guessing an id.
+      const linked = await tx
+        .update(attachments)
+        .set({ workItemId: workItem.id })
+        .where(
+          and(
+            inArray(attachments.id, input.attachmentIds),
+            eq(attachments.projectId, input.projectId),
+            isNull(attachments.workItemId),
+          ),
+        )
+        .returning({ id: attachments.id });
+
+      // P3.7's decisions log gap: a transcript that finished *before* this
+      // item existed already has its final text but never triggered a
+      // search refresh, since work_item_id (not touched by that trigger)
+      // was still null at the time. Refresh once now that it's linked.
+      if (linked.length > 0) {
+        await tx.execute(sql`select task_drop.refresh_work_item_search(${workItem.id})`);
+      }
+    }
+
     return workItem;
   });
 }

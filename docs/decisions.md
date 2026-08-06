@@ -690,3 +690,46 @@ done nothing (not a recognized prop) and left a `<button>` wrapping an
 *looked* fine, making it an easy bug to ship unnoticed without opening a
 real browser. Caught by checking `@base-ui/react/button`'s actual type
 definitions before wiring it up, not by typecheck or build.
+
+## 2026-08-05 — P4.5: client submit form shares the owner's create-work-item route
+
+`POST /api/projects/{id}/work-items` moved from `getOwnerSession()`-only to
+`requireProjectAccess()`, the same dual-role pattern P3.2 established for
+uploads, rather than adding a second client-facing route at a different
+path. Two fields needed server-side enforcement once a client could reach
+this route directly: `priority` ("Owner only — never shown to or set by the
+client" — `workItems.ts`'s own schema comment) is force-omitted for the
+client role so the DB default (`medium`) applies regardless of what's in
+the body; `accessLinkId` is force-set to `access.accessLinkId` rather than
+trusted from the request, so a crafted body can't attribute a submission to
+someone else's link. Both are overridden only when `access.role ===
+"client"` — the owner path (used for now only by tests; no owner UI creates
+items directly) still passes `parsed.data` through untouched. Route test
+covers a client POST with both fields deliberately set to bogus values in
+the body, asserting the response reflects the forced values instead.
+
+`createWorkItem` also gained attachment linking: SPEC.md's whole capture
+flow (P3.5-P3.8) uploads screenshots/voice/files *before* the work item
+exists, so creating the item has to adopt them — `attachmentIds` (new,
+optional, max 20) are `UPDATE`d to the new `work_item_id` inside the same
+transaction as the insert, scoped to `projectId` and `workItemId IS NULL`
+so a client can't hijack another item's (or another project's) attachment
+by guessing its id. This also closes the P3.7 decisions-log gap: a voice
+memo transcribed *before* the item existed never triggered a search
+refresh (the trigger fires on the attachment's own column updates, not on
+`work_item_id` being set later), so `createWorkItem` now calls
+`task_drop.refresh_work_item_search()` once after linking, picking up any
+already-finished transcript text. Covered directly in
+`lib/workItems/service.test.ts` via a raw `tsvector @@ plainto_tsquery(...)`
+check against a distinctive marker phrase, not just "no error thrown."
+
+Verified the entire capture-to-confirmation path in one real-browser pass
+(temporary access link via the owner API, Playwright with fake media-stream
+flags for the mic): filled the form, pasted a screenshot, recorded a voice
+memo, attached a PDF, submitted, landed on the "Thanks — you're all set"
+confirmation with a real `shortRef`, followed "Back to the list" and saw
+the new item appear — then confirmed directly in Postgres that all three
+attachments ended up with the new item's `work_item_id`. This is the same
+"screenshot + voice memo in under 30 seconds" path SPEC.md lists as an
+acceptance criterion, now real end to end (P3.9's deferred e2e test can
+finally be written against it).

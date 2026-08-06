@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db/client";
-import { projectAccessLinks, projects, workItemSearch, workItems } from "@/db/schema";
+import { attachments, projectAccessLinks, projects, workItemSearch, workItems } from "@/db/schema";
 import { createAccessLink } from "@/lib/accessLinks/service";
 import {
   createWorkItem,
@@ -113,5 +113,83 @@ describe("work item service", () => {
 
     const scoped = await listWorkItemsByProjectAndAccessLink(project.id, linkA.id);
     expect(scoped.map((item) => item.id)).toEqual([viaA.id]);
+  });
+
+  it("links pre-uploaded attachmentIds, scoped to the project and only if still unlinked", async () => {
+    const project = await createTestProject();
+    const other = await createTestProject();
+
+    async function makeAttachment(projectId: string) {
+      const [attachment] = await db
+        .insert(attachments)
+        .values({
+          projectId,
+          kind: "image",
+          fileName: "screenshot.png",
+          contentType: "image/png",
+          sizeBytes: 100,
+          storageKey: randomUUID(),
+          uploadStatus: "complete",
+        })
+        .returning();
+      return attachment;
+    }
+
+    const ownAttachment = await makeAttachment(project.id);
+    const otherProjectAttachment = await makeAttachment(other.id);
+    const alreadyLinked = await makeAttachment(project.id);
+    const priorItem = await createWorkItem({ projectId: project.id, title: "Prior item", type: "bug" });
+    await db.update(attachments).set({ workItemId: priorItem.id }).where(eq(attachments.id, alreadyLinked.id));
+
+    const item = await createWorkItem({
+      projectId: project.id,
+      title: "With attachments",
+      type: "bug",
+      attachmentIds: [ownAttachment.id, otherProjectAttachment.id, alreadyLinked.id],
+    });
+
+    const updatedOwn = await db.query.attachments.findFirst({ where: eq(attachments.id, ownAttachment.id) });
+    expect(updatedOwn?.workItemId).toBe(item.id);
+
+    const updatedOther = await db.query.attachments.findFirst({ where: eq(attachments.id, otherProjectAttachment.id) });
+    expect(updatedOther?.workItemId).toBeNull();
+
+    const updatedAlreadyLinked = await db.query.attachments.findFirst({ where: eq(attachments.id, alreadyLinked.id) });
+    expect(updatedAlreadyLinked?.workItemId).not.toBe(item.id);
+
+    await db.delete(attachments).where(eq(attachments.projectId, other.id));
+    await db.delete(attachments).where(eq(attachments.projectId, project.id));
+  });
+
+  it("refreshes search to pick up a transcript that finished before the item existed", async () => {
+    const project = await createTestProject();
+    const [attachment] = await db
+      .insert(attachments)
+      .values({
+        projectId: project.id,
+        kind: "audio",
+        fileName: "voice-memo",
+        contentType: "audio/webm",
+        sizeBytes: 100,
+        storageKey: randomUUID(),
+        uploadStatus: "complete",
+        transcriptStatus: "done",
+        transcriptText: "a very distinctive marker phrase xyzzyplugh",
+      })
+      .returning();
+
+    const item = await createWorkItem({
+      projectId: project.id,
+      title: "Voice memo report",
+      type: "bug",
+      attachmentIds: [attachment.id],
+    });
+
+    const [row] = await db.execute(
+      sql`select search_vector @@ plainto_tsquery('english', 'xyzzyplugh') as matches from task_drop.work_item_search where work_item_id = ${item.id}`,
+    );
+    expect((row as { matches: boolean }).matches).toBe(true);
+
+    await db.delete(attachments).where(eq(attachments.id, attachment.id));
   });
 });

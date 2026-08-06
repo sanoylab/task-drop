@@ -23,6 +23,11 @@ export const createWorkItemInputSchema = z.object({
   submittedByEmail: z.email().optional(),
   accessLinkId: z.uuid().optional(),
   environment: z.record(z.string(), z.unknown()).optional(),
+  // Attachments are uploaded before the work item exists (P3.2's pre-
+  // submission upload flow — a client pastes a screenshot while still
+  // filling out this form). Linked to the new row inside the same
+  // transaction; see createWorkItem.
+  attachmentIds: z.array(z.uuid()).max(20).optional(),
 });
 
 export type CreateWorkItemInput = z.infer<typeof createWorkItemInputSchema>;

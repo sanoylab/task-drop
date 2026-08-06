@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cookieStore } from "@/lib/test-support/cookie-store";
 import { db } from "@/lib/db/client";
-import { projects, workItems, workItemSearch } from "@/db/schema";
+import { attachments, projectAccessLinks, projects, workItems, workItemSearch } from "@/db/schema";
+import { createAccessLink } from "@/lib/accessLinks/service";
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -12,11 +13,18 @@ vi.mock("next/headers", () => ({
 }));
 
 const { GET, POST } = await import("./route");
-const { issueOwnerSessionToken, OWNER_SESSION_COOKIE } = await import("@/lib/auth/session");
+const { issueOwnerSessionToken, issueClientSessionToken, OWNER_SESSION_COOKIE, CLIENT_SESSION_COOKIE } = await import(
+  "@/lib/auth/session"
+);
 
 async function signInAsOwner() {
   const token = await issueOwnerSessionToken("owner@example.com");
   cookieStore.set(OWNER_SESSION_COOKIE, token);
+}
+
+async function signInAsClient(accessLinkId: string) {
+  const token = await issueClientSessionToken(accessLinkId);
+  cookieStore.set(CLIENT_SESSION_COOKIE, token);
 }
 
 describe("/api/projects/[id]/work-items", () => {
@@ -33,6 +41,7 @@ describe("/api/projects/[id]/work-items", () => {
         await db.delete(workItemSearch).where(eq(workItemSearch.workItemId, item.id));
       }
       await db.delete(workItems).where(eq(workItems.projectId, id));
+      await db.delete(projectAccessLinks).where(eq(projectAccessLinks.projectId, id));
       await db.delete(projects).where(eq(projects.id, id));
     }
   });
@@ -87,5 +96,65 @@ describe("/api/projects/[id]/work-items", () => {
       params: Promise.resolve({ id: project.id }),
     });
     expect(response.status).toBe(400);
+  });
+
+  it("POST returns 404 for an anonymous caller with no access", async () => {
+    const project = await createTestProject();
+    const response = await POST(postRequest({ title: "test", type: "bug" }), {
+      params: Promise.resolve({ id: project.id }),
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it("POST lets a client with a valid access link submit, forcing accessLinkId and ignoring priority", async () => {
+    const project = await createTestProject();
+    const { accessLink } = await createAccessLink({ projectId: project.id });
+    await signInAsClient(accessLink.id);
+
+    const response = await POST(
+      postRequest({
+        title: "Client-submitted bug",
+        type: "bug",
+        clientImpact: "blocking",
+        priority: "critical",
+        accessLinkId: randomUUID(),
+        submittedByName: "Jordan Lee",
+        submittedByEmail: "jordan@example.com",
+      }),
+      { params: Promise.resolve({ id: project.id }) },
+    );
+    expect(response.status).toBe(201);
+    const body = await response.json();
+    expect(body.workItem.accessLinkId).toBe(accessLink.id);
+    expect(body.workItem.priority).toBe("medium");
+    expect(body.workItem.submittedByName).toBe("Jordan Lee");
+  });
+
+  it("POST links pre-uploaded attachmentIds to the new work item", async () => {
+    await signInAsOwner();
+    const project = await createTestProject();
+    const [attachment] = await db
+      .insert(attachments)
+      .values({
+        projectId: project.id,
+        kind: "image",
+        fileName: "screenshot.png",
+        contentType: "image/png",
+        sizeBytes: 100,
+        storageKey: randomUUID(),
+        uploadStatus: "complete",
+      })
+      .returning();
+
+    const response = await POST(postRequest({ title: "With attachment", type: "bug", attachmentIds: [attachment.id] }), {
+      params: Promise.resolve({ id: project.id }),
+    });
+    expect(response.status).toBe(201);
+    const body = await response.json();
+
+    const updated = await db.query.attachments.findFirst({ where: eq(attachments.id, attachment.id) });
+    expect(updated?.workItemId).toBe(body.workItem.id);
+
+    await db.delete(attachments).where(eq(attachments.id, attachment.id));
   });
 });
