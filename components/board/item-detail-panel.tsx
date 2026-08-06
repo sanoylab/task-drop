@@ -3,14 +3,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useEffect } from "react";
-import { workItemStatusEnum } from "@/db/schema";
+import { clientImpactEnum, workItemStatusEnum, workItemTypeEnum } from "@/db/schema";
 import { AttachmentGallery } from "@/components/attachments/attachment-gallery";
 import { CommentThread } from "@/components/client/comment-thread";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ImpactBadge, StatusBadge, TypeBadge } from "@/components/ui/status-badge";
 import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
 import { useWorkItemDetail } from "@/lib/board/useWorkItemDetail";
-import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
+import { WORK_ITEM_STATUS_LABELS } from "@/lib/workItems/labels";
 
 type ItemDetailPanelProps = {
   itemId: string;
@@ -36,22 +38,39 @@ export function ItemDetailPanel({ itemId, onClose }: ItemDetailPanelProps) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/20" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-40 flex justify-end bg-foreground/20 backdrop-blur-[2px] duration-200 animate-in fade-in"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-label="Item detail"
-        className="h-full w-full max-w-md space-y-4 overflow-y-auto border-l border-border bg-background p-6"
+        className="scrollbar-slim flex h-full w-full max-w-lg flex-col overflow-y-auto border-l border-border bg-background shadow-lg duration-300 animate-in slide-in-from-right"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            {data && <p className="text-sm text-muted-foreground">{data.workItem.shortRef}</p>}
-            <h2 className="text-lg font-semibold">{data?.workItem.title ?? "Item detail"}</h2>
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-background/90 px-6 py-4 backdrop-blur-xl">
+          <div className="min-w-0 space-y-1.5">
+            {data && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs font-medium text-muted-foreground">
+                  {data.workItem.shortRef}
+                </span>
+                <StatusBadge
+                  status={data.workItem.status as (typeof workItemStatusEnum.enumValues)[number]}
+                  size="sm"
+                />
+              </div>
+            )}
+            <h2 className="text-lg leading-snug font-semibold tracking-tight text-balance">
+              {data?.workItem.title ?? "Item detail"}
+            </h2>
           </div>
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close">
             <X className="size-4" />
           </Button>
         </div>
+
+        <div className="space-y-5 p-6">
 
         {isLoading && (
           <div className="space-y-3" aria-label="Loading item">
@@ -64,10 +83,10 @@ export function ItemDetailPanel({ itemId, onClose }: ItemDetailPanelProps) {
 
         {data && (
           <>
-            <div className="space-y-2 text-sm">
-              <label className="block">
-                <span className="text-muted-foreground">Status</span>
-                <select
+            <div className="space-y-3">
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">Status</span>
+                <Select
                   value={data.workItem.status}
                   onChange={(event) =>
                     changeStatus.mutate({
@@ -75,23 +94,40 @@ export function ItemDetailPanel({ itemId, onClose }: ItemDetailPanelProps) {
                       status: event.target.value as (typeof workItemStatusEnum.enumValues)[number],
                     })
                   }
-                  className="mt-1 h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {workItemStatusEnum.enumValues.map((status) => (
                     <option key={status} value={status}>
                       {WORK_ITEM_STATUS_LABELS[status]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
-              <p className="text-muted-foreground">
-                {WORK_ITEM_TYPE_LABELS[data.workItem.type as keyof typeof WORK_ITEM_TYPE_LABELS]} ·{" "}
-                {CLIENT_IMPACT_LABELS[data.workItem.clientImpact as keyof typeof CLIENT_IMPACT_LABELS]} ·{" "}
-                {data.workItem.submittedByName ?? "—"}
-              </p>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <TypeBadge
+                  type={data.workItem.type as (typeof workItemTypeEnum.enumValues)[number]}
+                  size="sm"
+                />
+                <ImpactBadge
+                  impact={data.workItem.clientImpact as (typeof clientImpactEnum.enumValues)[number]}
+                  size="sm"
+                />
+              </div>
+
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm">
+                <dt className="text-muted-foreground">Reported by</dt>
+                <dd className="truncate font-medium">{data.workItem.submittedByName ?? "—"}</dd>
+              </dl>
             </div>
 
-            {data.workItem.description && <p className="text-sm whitespace-pre-wrap">{data.workItem.description}</p>}
+            {data.workItem.description && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">Description</p>
+                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                  {data.workItem.description}
+                </p>
+              </div>
+            )}
 
             {data.attachments.length > 0 && <AttachmentGallery attachments={data.attachments} />}
 
@@ -109,6 +145,7 @@ export function ItemDetailPanel({ itemId, onClose }: ItemDetailPanelProps) {
             />
           </>
         )}
+        </div>
       </div>
     </div>
   );

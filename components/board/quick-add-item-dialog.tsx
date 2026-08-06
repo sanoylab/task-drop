@@ -6,6 +6,7 @@ import { workItemTypeEnum } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
 
 type Project = { id: string; name: string; code: string };
@@ -64,31 +65,22 @@ export function QuickAddItemDialog({ projects, defaultProjectId, onClose }: Quic
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/20" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/20 p-4 backdrop-blur-[2px] duration-150 animate-in fade-in"
+      onClick={onClose}
+    >
       <form
         role="dialog"
         aria-label="New item"
         onClick={(event) => event.stopPropagation()}
         onSubmit={handleSubmit}
-        className="w-full max-w-sm space-y-3 rounded-lg border border-border bg-background p-6 shadow-lg"
+        className="w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-6 shadow-lg duration-200 animate-in zoom-in-95 slide-in-from-bottom-2"
       >
-        <h2 className="text-lg font-semibold">New item</h2>
-
-        <div className="space-y-2">
-          <Label htmlFor="quick-add-project">Project</Label>
-          <select
-            id="quick-add-project"
-            required
-            value={projectId}
-            onChange={(event) => setProjectId(event.target.value)}
-            className="h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
+        <div className="space-y-1">
+          <h2 className="text-lg font-semibold tracking-tight">New item</h2>
+          <p className="text-sm text-muted-foreground">
+            Log something you noticed yourself — clients use their own form.
+          </p>
         </div>
 
         <div className="space-y-2">
@@ -99,38 +91,61 @@ export function QuickAddItemDialog({ projects, defaultProjectId, onClose }: Quic
             autoFocus
             value={title}
             onChange={(event) => setTitle(event.target.value)}
+            placeholder="Checkout page 404s on submit"
+            className="h-9"
           />
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="quick-add-type">Type</Label>
-          <select
-            id="quick-add-type"
-            value={type}
-            onChange={(event) => setType(event.target.value as typeof type)}
-            className="h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {workItemTypeEnum.enumValues.map((value) => (
-              <option key={value} value={value}>
-                {WORK_ITEM_TYPE_LABELS[value]}
-              </option>
-            ))}
-          </select>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="quick-add-project">Project</Label>
+            <Select
+              id="quick-add-project"
+              required
+              value={projectId}
+              onChange={(event) => setProjectId(event.target.value)}
+            >
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="quick-add-type">Type</Label>
+            <Select
+              id="quick-add-type"
+              value={type}
+              onChange={(event) => setType(event.target.value as typeof type)}
+            >
+              {workItemTypeEnum.enumValues.map((value) => (
+                <option key={value} value={value}>
+                  {WORK_ITEM_TYPE_LABELS[value]}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
 
-        <div className="flex gap-2">
-          <Button type="submit" disabled={submitting}>
-            {submitting ? "Creating…" : "Create"}
-          </Button>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
             {error}
           </p>
         )}
+
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Creating…" : "Create item"}
+          </Button>
+        </div>
       </form>
     </div>
   );

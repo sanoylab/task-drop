@@ -15,11 +15,15 @@ export function ActivityTimeline({ events }: { events: ActivityEvent[] }) {
   }
 
   return (
-    <ol className="space-y-3">
+    <ol className="relative space-y-5 before:absolute before:top-1.5 before:bottom-1.5 before:left-[3px] before:w-px before:bg-border">
       {events.map((event) => (
-        <li key={event.id} className="border-border border-l-2 pl-3 text-sm">
-          <p>{describeActivityEvent(event)}</p>
-          <p className="text-muted-foreground text-xs">{event.createdAt.toLocaleString()}</p>
+        <li key={event.id} className="relative pl-5 text-sm">
+          <span
+            aria-hidden
+            className="absolute top-1.5 left-0 size-[7px] rounded-full bg-muted-foreground/40 ring-4 ring-card"
+          />
+          <p className="leading-snug">{describeActivityEvent(event)}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{event.createdAt.toLocaleString()}</p>
         </li>
       ))}
     </ol>
