@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cookieStore } from "@/lib/test-support/cookie-store";
 import { db } from "@/lib/db/client";
 import { attachments, projects } from "@/db/schema";
-import { s3Client, S3_BUCKET } from "@/lib/storage/client";
+import { getS3Bucket, getS3Client } from "@/lib/storage/client";
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({
@@ -44,7 +44,7 @@ describe("GET /api/attachments/[id]/download", () => {
     }
     while (createdKeys.length) {
       const key = createdKeys.pop();
-      if (key) await s3Client.send(new DeleteObjectCommand({ Bucket: S3_BUCKET, Key: key }));
+      if (key) await (await getS3Client()).send(new DeleteObjectCommand({ Bucket: getS3Bucket(), Key: key }));
     }
   });
 
@@ -60,8 +60,8 @@ describe("GET /api/attachments/[id]/download", () => {
   async function createCompleteAttachment(projectId: string, body: string) {
     const storageKey = randomUUID();
     createdKeys.push(storageKey);
-    await s3Client.send(
-      new PutObjectCommand({ Bucket: S3_BUCKET, Key: storageKey, Body: body, ContentType: "text/plain" }),
+    await (await getS3Client()).send(
+      new PutObjectCommand({ Bucket: getS3Bucket(), Key: storageKey, Body: body, ContentType: "text/plain" }),
     );
     const [attachment] = await db
       .insert(attachments)

@@ -1,7 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { s3Client, S3_BUCKET } from "./client";
 import { buildSignedStorageUrl } from "./signing";
 
 const UPLOAD_URL_TTL_SECONDS = 60 * 5;
@@ -17,6 +14,11 @@ const DOWNLOAD_URL_TTL_SECONDS = 60 * 5;
 //
 // Both return a URL the browser can PUT to or GET from without a session, so
 // lib/uploads/client.ts is identical either way.
+//
+// The s3 pieces are imported dynamically inside the s3 branch, never at module
+// scope: a static import would pull in @aws-sdk (and its env validation) on
+// every route that touches storage, breaking builds that have no S3 configured
+// because they don't use it.
 export type StorageDriver = "postgres" | "s3";
 
 export function storageDriver(): StorageDriver {
@@ -30,17 +32,32 @@ export function generateStorageKey(): string {
   return randomUUID();
 }
 
+async function s3Presign(key: string, method: "put" | "get", contentType?: string): Promise<string> {
+  const [{ getS3Client, getS3Bucket }, { GetObjectCommand, PutObjectCommand }, { getSignedUrl }] =
+    await Promise.all([
+      import("./client"),
+      import("@aws-sdk/client-s3"),
+      import("@aws-sdk/s3-request-presigner"),
+    ]);
+
+  const client = await getS3Client();
+  const Bucket = getS3Bucket();
+
+  const command =
+    method === "put"
+      ? new PutObjectCommand({ Bucket, Key: key, ContentType: contentType })
+      : new GetObjectCommand({ Bucket, Key: key });
+
+  return getSignedUrl(client, command, {
+    expiresIn: method === "put" ? UPLOAD_URL_TTL_SECONDS : DOWNLOAD_URL_TTL_SECONDS,
+  });
+}
+
 export async function getPresignedUploadUrl(key: string, contentType: string): Promise<string> {
   if (storageDriver() === "postgres") {
     return buildSignedStorageUrl(key, "PUT", UPLOAD_URL_TTL_SECONDS);
   }
-
-  const command = new PutObjectCommand({
-    Bucket: S3_BUCKET,
-    Key: key,
-    ContentType: contentType,
-  });
-  return getSignedUrl(s3Client, command, { expiresIn: UPLOAD_URL_TTL_SECONDS });
+  return s3Presign(key, "put", contentType);
 }
 
 // Objects are never public — every read goes through a short-lived signed URL
@@ -49,7 +66,5 @@ export async function getPresignedDownloadUrl(key: string): Promise<string> {
   if (storageDriver() === "postgres") {
     return buildSignedStorageUrl(key, "GET", DOWNLOAD_URL_TTL_SECONDS);
   }
-
-  const command = new GetObjectCommand({ Bucket: S3_BUCKET, Key: key });
-  return getSignedUrl(s3Client, command, { expiresIn: DOWNLOAD_URL_TTL_SECONDS });
+  return s3Presign(key, "get");
 }

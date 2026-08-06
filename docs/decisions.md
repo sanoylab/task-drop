@@ -1367,3 +1367,27 @@ Worth noting the flush endpoint was already safe to call at any cadence: it is
 idempotent, and the coalescing window is measured from each event's own
 `createdAt`, not from when the flush happens. So a delayed or skipped run
 changes nothing except latency.
+
+## 2026-08-06 — lib/storage/client must not validate S3_* at module scope
+
+`next build` failed on Vercel with "S3_ENDPOINT is not set" while collecting
+page data for `/api/attachments/[id]/download`, on a deployment that correctly
+had no S3 configuration because it uses `STORAGE_DRIVER=postgres`.
+
+Cause: `lib/storage/client.ts` constructed the S3Client and called
+`requireEnv("S3_ENDPOINT")` at module scope, and `lib/storage/presign.ts`
+imported it statically. Importing presign — which every upload and download
+route does — therefore evaluated the S3 client and threw, regardless of which
+driver was selected. The postgres branch was never reached.
+
+The client is now lazy: `getS3Client()` / `getS3Bucket()` validate and
+construct on first call, and presign imports both `./client` and the two
+`@aws-sdk` packages dynamically inside the s3 branch. That also keeps the AWS
+SDK out of the bundle entirely on the postgres path.
+
+`lib/storage/postgres-driver.test.ts` pins the regression: it deletes every
+`S3_*` variable from the environment *before* importing lib/storage, then
+asserts upload and download URLs are still issued. Verified beyond the unit
+test by moving `.env.local` aside and running a full `npm run build` with only
+`DATABASE_URL`, `SESSION_SECRET`, and the owner credentials set — the exact
+shape of the failing Vercel environment.
