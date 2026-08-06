@@ -275,3 +275,27 @@ single-source-of-truth map as `PLAN.md` asks for — not because the
 permission check is complex today, but so a real workflow restriction
 (e.g. "can't skip straight from `new` to `done`") could be added in one
 place later without touching every call site.
+
+## 2026-08-05 — P2.8: `requireProjectAccess(projectId)`, not `requireProjectAccess(request)`
+
+`PLAN.md`'s P2.8 names the helper `requireProjectAccess(request)`, but App
+Router Server Components don't receive a `Request` object at all, and Route
+Handlers only need one if they read cookies off it manually — the idiomatic
+(and only uniform-across-both-contexts) way to read the incoming request's
+cookies in Next 15 is `cookies()` from `next/headers`, which works
+identically in both without threading anything through. Took the parameter
+as `projectId: string` instead — that's the actual input every real call
+site has, and cookies are read internally via `getOwnerSession()`.
+`requireProjectAccess` returns `null` on no access rather than throwing,
+matching `getOwnerSession()`'s existing style; callers decide whether that
+means a 404 (client-facing pages/routes) or a 401 (owner-facing API
+routes).
+
+For Vitest coverage: `getOwnerSession()` calls `next/headers`' `cookies()`,
+which throws outside a live Next.js request context, so a plain unit test
+can't call it directly. Mocked `next/headers` (`vi.mock`, hoisted before
+the module imports per Vitest's normal behavior) backed by a `Map` the test
+controls, covering: valid owner cookie -> `{role: "owner"}`; no cookie ->
+`null`; garbage cookie -> `null`. The client-cookie branch is intentionally
+untested until Phase 4 implements it — there's nothing to assert yet
+beyond "returns null," which the no-cookie case already covers.
