@@ -155,3 +155,31 @@ devDependency at the version already in `node_modules` (`4.23.8`). It's
 build/dev tooling only, not a runtime dependency, in the same spirit as
 `drizzle-kit` itself; flagging here since it isn't named in CLAUDE.md's
 stack list.
+
+## 2026-08-05 — `npm run verify` bootstraps its own infra; `--wait` scoped around the one-shot init container
+
+`PLAN.md`'s literal `verify` script (`typecheck && lint && build && test &&
+test:e2e`) assumes Postgres/MinIO are already running and migrated. Since
+this build spans many independent, memory-less sessions (`CLAUDE.md`'s
+whole premise), a session could start with Docker down or the DB unmigrated
+and `verify` would fail for reasons that have nothing to do with the code
+change under test. Extended it to
+`docker compose up -d --wait postgres minio && docker compose up -d
+minio-init && npm run db:migrate && npm run typecheck && ...` so `verify`
+is self-sufficient regardless of what a prior session left running.
+
+Discovered along the way: `docker compose up -d --wait` (no service list)
+exits 1 even when everything is actually fine, because it includes
+`minio-init` — a one-shot container with no healthcheck that exits 0 by
+design — in the wait condition, and Compose doesn't count "exited
+successfully" as satisfying `--wait`'s running/healthy requirement. Fixed
+by scoping `--wait` to just `postgres minio` (the two long-running
+services) and starting `minio-init` in a separate, unwaited `docker compose
+up -d minio-init` call afterward. Confirmed `mc mb -p ...local/task-drop` in
+`minio-init`'s entrypoint is itself idempotent (logs show it succeeding
+identically on repeat runs against an already-existing bucket), so
+re-running it every `verify` is harmless.
+
+Verified the whole chain from a stopped state (`docker compose down`,
+containers and network removed, named volumes retained) through to all
+five `verify` steps passing.
