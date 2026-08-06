@@ -13,7 +13,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "seed": "tsx db/seed.ts",
-    "verify": "docker compose up -d --wait postgres minio && docker compose up -d minio-init && npm run db:migrate && npm run typecheck && npm run lint && npm run build && npm run test && npm run test:e2e"
+    "verify": "docker compose up -d --wait minio && docker compose up -d minio-init && npm run db:migrate && npm run typecheck && npm run lint && npm run build && npm run test && npm run test:e2e"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1104.0",

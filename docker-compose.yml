@@ -1,23 +1,8 @@
 name: task-drop
 
+# Postgres is NOT a service here. The database is remote (Render), reached via
+# DATABASE_URL in .env.local. Only object storage runs locally.
 services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: taskdrop
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
   minio:
     image: minio/minio:latest
     restart: unless-stopped
@@ -52,5 +37,4 @@ services:
       "
 
 volumes:
-  postgres_data:
   minio_data:

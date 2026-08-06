@@ -17,6 +17,13 @@ export default defineConfig({
   out: "./db/migrations",
   // drizzle-kit must never manage or drop anything in `public`.
   schemaFilter: ["task_drop"],
+  // Keep drizzle's own bookkeeping inside task_drop too. The default puts
+  // __drizzle_migrations in a separate `drizzle` schema, which is shared
+  // ground if another app migrates against the same database — both would
+  // read and write each other's migration history.
+  migrations: {
+    schema: "task_drop",
+  },
   dbCredentials: {
     url: process.env.DATABASE_URL,
   },
