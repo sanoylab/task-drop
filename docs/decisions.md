@@ -666,3 +666,27 @@ it's a synchronous `localStorage.getItem` behind a stable key, not a network
 call — and it sidesteps the serialization boundary entirely instead of
 reaching for Context (which would still need a Client Component wrapper
 around anything that reads it).
+
+## 2026-08-05 — P4.4: client landing scopes by accessLinkId, and shadcn/base-ui's Button needs `render`, not `asChild`
+
+`lib/workItems/service.ts`'s new `listWorkItemsByProjectAndAccessLink`
+implements SPEC.md's literal rule — "canViewAllItems decides whether the
+client sees every item in the project or only items submitted through their
+link" — by filtering on `work_items.access_link_id`, not on submitter name/
+email. That column already existed (from P2.6, built ahead of Phase 4) and
+`createWorkItem` already threads it through, so this task only needed the
+read side. Verified the scoping directly in a real browser: seeded one item
+via a `canViewAllItems: true` link and one via a `canViewAllItems: false`
+link, and confirmed the first link's page shows every item in the project
+(8, including seed data) while the second shows exactly its own one.
+
+Tried `<Button asChild><Link .../></Button>` for the "Report something" CTA
+first, copying the common shadcn/Radix pattern from memory — this repo's
+shadcn baseline is `@base-ui/react`, not Radix (see the P1.2 decisions log
+entry), and base-ui's composition API is a `render` prop
+(`render={<Link href={...} />}`), not `asChild`. `asChild` would've silently
+done nothing (not a recognized prop) and left a `<button>` wrapping an
+`<a>` — invalid nested-interactive-element HTML that still would have
+*looked* fine, making it an easy bug to ship unnoticed without opening a
+real browser. Caught by checking `@base-ui/react/button`'s actual type
+definitions before wiring it up, not by typecheck or build.

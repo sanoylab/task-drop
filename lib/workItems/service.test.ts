@@ -2,8 +2,15 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db/client";
-import { projects, workItemSearch, workItems } from "@/db/schema";
-import { createWorkItem, getWorkItem, listWorkItemsByProject, updateWorkItem } from "./service";
+import { projectAccessLinks, projects, workItemSearch, workItems } from "@/db/schema";
+import { createAccessLink } from "@/lib/accessLinks/service";
+import {
+  createWorkItem,
+  getWorkItem,
+  listWorkItemsByProject,
+  listWorkItemsByProjectAndAccessLink,
+  updateWorkItem,
+} from "./service";
 
 describe("work item service", () => {
   const createdProjectIds: string[] = [];
@@ -22,6 +29,7 @@ describe("work item service", () => {
         await db.delete(workItemSearch).where(eq(workItemSearch.workItemId, item.id));
       }
       await db.delete(workItems).where(eq(workItems.projectId, id));
+      await db.delete(projectAccessLinks).where(eq(projectAccessLinks.projectId, id));
       await db.delete(projects).where(eq(projects.id, id));
     }
   });
@@ -79,5 +87,31 @@ describe("work item service", () => {
   it("returns undefined for a nonexistent work item", async () => {
     const fetched = await getWorkItem("00000000-0000-0000-0000-000000000000");
     expect(fetched).toBeUndefined();
+  });
+
+  it("listWorkItemsByProjectAndAccessLink only returns items submitted through that link", async () => {
+    const project = await createTestProject();
+    const { accessLink: linkA } = await createAccessLink({ projectId: project.id });
+    const { accessLink: linkB } = await createAccessLink({ projectId: project.id });
+    const viaA = await createWorkItem({
+      projectId: project.id,
+      title: "Reported via link A",
+      type: "bug",
+      accessLinkId: linkA.id,
+    });
+    await createWorkItem({
+      projectId: project.id,
+      title: "Reported via link B",
+      type: "bug",
+      accessLinkId: linkB.id,
+    });
+    await createWorkItem({
+      projectId: project.id,
+      title: "Reported with no link (owner-created)",
+      type: "bug",
+    });
+
+    const scoped = await listWorkItemsByProjectAndAccessLink(project.id, linkA.id);
+    expect(scoped.map((item) => item.id)).toEqual([viaA.id]);
   });
 });

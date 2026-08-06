@@ -11,6 +11,21 @@ export async function listWorkItemsByProject(projectId: string) {
   });
 }
 
+// SPEC.md: "canViewAllItems decides whether the client sees every item in
+// the project or only items submitted through their link." Used by the
+// client landing page (P4.4) when the access link's canViewAllItems is
+// false; a canViewAllItems=true link just calls listWorkItemsByProject.
+export async function listWorkItemsByProjectAndAccessLink(projectId: string, accessLinkId: string) {
+  return db.query.workItems.findMany({
+    where: and(
+      eq(workItems.projectId, projectId),
+      eq(workItems.accessLinkId, accessLinkId),
+      isNull(workItems.deletedAt),
+    ),
+    orderBy: [desc(workItems.createdAt)],
+  });
+}
+
 export async function getWorkItem(id: string) {
   return db.query.workItems.findFirst({
     where: and(eq(workItems.id, id), isNull(workItems.deletedAt)),
