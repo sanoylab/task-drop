@@ -345,3 +345,21 @@ documented convention for protecting cron routes), so the route checks that
 header against the env var rather than adding a new auth scheme. Wired via
 `vercel.json`'s `crons` array (daily, 03:00). Left unset in `.env.local`
 since local dev triggers the route manually.
+
+## 2026-08-05 — P3.4: download route redirects (307) to a fresh presigned GET, never caches one
+
+`GET /api/attachments/{id}/download` is the stable link the UI renders
+("show a download link" — SPEC.md); it looks the attachment up, runs
+`requireProjectAccess`, then 307-redirects to a presigned GET generated in
+that same request — never persisted or reused, so a leaked/bookmarked link
+degrades to "presigned URL that already expired" rather than "permanent
+unauthenticated access to the object." `getPresignedDownloadUrl` already
+existed from P3.1; this route is the only place besides its own test that
+calls it, since the bucket has no other read path.
+
+"Confirm bucket policy stays private end to end" (this task's acceptance
+line) is asserted directly in the route's Vitest suite, not just taken on
+faith from P1.4's `mc anonymous set none`: one test fetches the redirect's
+presigned URL and checks it serves the real bytes, another strips the
+presigned query params off that same URL and checks the plain object URL
+is rejected.
