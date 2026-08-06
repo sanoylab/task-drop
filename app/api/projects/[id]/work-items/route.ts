@@ -3,6 +3,7 @@ import { apiError } from "@/lib/api/errors";
 import { requireProjectAccess } from "@/lib/auth/access";
 import { getOwnerSession } from "@/lib/auth/session";
 import { queueNotification } from "@/lib/notify/service";
+import { clientIpFrom, consumeRateLimit, maxPostsPerDay } from "@/lib/rateLimit/service";
 import { createWorkItemInputSchema } from "@/lib/workItems/schemas";
 import { createWorkItem, listWorkItemsByProject } from "@/lib/workItems/service";
 
@@ -31,6 +32,25 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = createWorkItemInputSchema.safeParse({ ...body, projectId });
   if (!parsed.success) {
     return apiError(400, "Invalid work item details.");
+  }
+
+  // The daily cap applies to anonymous client submissions only — the owner
+  // adding an item from their own board is not the abuse this guards against.
+  // Counted per access link *and* per IP so one person cannot burn a whole
+  // client's allowance, per CLAUDE.md's "per access link and per IP".
+  if (access.role === "client") {
+    const limit = maxPostsPerDay();
+    const result = await consumeRateLimit(
+      [`posts:link:${access.accessLinkId}`, `posts:ip:${clientIpFrom(request)}`],
+      limit,
+    );
+
+    if (!result.allowed) {
+      return apiError(
+        429,
+        `You've reached the limit of ${limit} ${limit === 1 ? "request" : "requests"} a day. Please try again tomorrow.`,
+      );
+    }
   }
 
   const input =
