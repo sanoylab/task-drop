@@ -19,7 +19,7 @@ type SubmitWorkItemFormProps = {
 };
 
 const SELECT_CLASSNAME =
-  "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-10 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 // SPEC.md: "The submit form is short: Title, Description, Type, Impact,
 // attachments. Nothing else." Title/description/type/impact are wrapped
@@ -82,50 +82,59 @@ export function SubmitWorkItemForm({ projectId, token }: SubmitWorkItemFormProps
 
   if (confirmation) {
     return (
-      <div className="mx-auto max-w-xl space-y-4 p-8">
-        <h1 className="text-xl font-semibold">Thanks — you&apos;re all set</h1>
-        <p className="text-sm text-muted-foreground">
+      <div className="mx-auto max-w-xl space-y-4 p-8 text-base">
+        <h1 className="text-2xl font-semibold">Thanks — you&apos;re all set</h1>
+        <p className="text-muted-foreground">
           Your report <span className="font-mono font-medium text-foreground">{confirmation.shortRef}</span> has
           been submitted. You can add more screenshots or comments to it later from the item list.
         </p>
-        <Button render={<Link href={`/p/${token}`} />}>Back to the list</Button>
+        <Button size="lg" render={<Link href={`/p/${token}`} />}>
+          Back to the list
+        </Button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-xl space-y-6 p-8">
+    <form onSubmit={handleSubmit} className="mx-auto max-w-xl space-y-6 p-8 text-base">
       <div>
-        <h1 className="text-xl font-semibold">Report something</h1>
+        <h1 className="text-2xl font-semibold">Report something</h1>
       </div>
 
       <PasteCaptureZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment}>
         <div className="space-y-2">
-          <Label htmlFor="title">Title</Label>
+          <Label htmlFor="title" className="text-base">
+            Title
+          </Label>
           <Input
             id="title"
             required
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="The login button does nothing"
+            className="h-10 text-base"
           />
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="description">Description</Label>
+          <Label htmlFor="description" className="text-base">
+            Description
+          </Label>
           <textarea
             id="description"
             rows={4}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             placeholder="What happened? What did you expect instead?"
           />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="type">Type</Label>
+            <Label htmlFor="type" className="text-base">
+              Type
+            </Label>
             <select
               id="type"
               value={type}
@@ -140,7 +149,9 @@ export function SubmitWorkItemForm({ projectId, token }: SubmitWorkItemFormProps
             </select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="impact">Impact</Label>
+            <Label htmlFor="impact" className="text-base">
+              Impact
+            </Label>
             <select
               id="impact"
               value={clientImpact}
@@ -160,11 +171,11 @@ export function SubmitWorkItemForm({ projectId, token }: SubmitWorkItemFormProps
       <VoiceRecorder projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
       <FileAttachmentZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
 
-      <Button type="submit" disabled={submitting}>
+      <Button type="submit" size="lg" disabled={submitting}>
         {submitting ? "Submitting…" : "Submit"}
       </Button>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       )}

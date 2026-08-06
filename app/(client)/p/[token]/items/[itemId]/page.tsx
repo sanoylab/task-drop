@@ -39,23 +39,23 @@ export default async function ClientItemDetailPage({
 
   return (
     <IdentityGate>
-      <div className="mx-auto max-w-2xl space-y-6 p-8">
+      <div className="mx-auto max-w-2xl space-y-6 p-8 text-base">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold">{item.title}</h1>
+          <h1 className="text-2xl font-semibold">{item.title}</h1>
           <WelcomeLine />
-          <p className="text-sm text-muted-foreground">
+          <p className="text-muted-foreground">
             {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type]} · {CLIENT_IMPACT_LABELS[item.clientImpact]} ·{" "}
             <span className="font-medium text-foreground">{WORK_ITEM_STATUS_LABELS[item.status]}</span>
           </p>
         </div>
 
         {item.status === "needs_info" && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
             We need more information from you on this one — see the comments below.
           </div>
         )}
 
-        {item.description && <p className="text-sm whitespace-pre-wrap">{item.description}</p>}
+        {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
 
         {itemAttachments.length > 0 && (
           <div className="flex flex-wrap gap-2">

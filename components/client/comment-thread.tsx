@@ -82,20 +82,20 @@ export function CommentThread({ projectId, workItemId, comments }: CommentThread
   }
 
   return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold">Comments</h2>
+    <div className="space-y-4 text-base">
+      <h2 className="text-xl font-semibold">Comments</h2>
 
       {comments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No comments yet.</p>
+        <p className="text-muted-foreground">No comments yet.</p>
       ) : (
         <ul className="space-y-4">
           {comments.map((comment) => (
             <li key={comment.id} className="space-y-2 rounded-lg border border-border p-4">
               <div className="flex items-baseline justify-between gap-4">
-                <span className="text-sm font-medium">{comment.authorName}</span>
-                <span className="text-xs text-muted-foreground">{new Date(comment.createdAt).toLocaleString()}</span>
+                <span className="font-medium">{comment.authorName}</span>
+                <span className="text-sm text-muted-foreground">{new Date(comment.createdAt).toLocaleString()}</span>
               </div>
-              <p className="text-sm whitespace-pre-wrap">{comment.body}</p>
+              <p className="whitespace-pre-wrap">{comment.body}</p>
               {comment.attachments.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {comment.attachments.map((attachment) => (
@@ -110,23 +110,25 @@ export function CommentThread({ projectId, workItemId, comments }: CommentThread
 
       <form onSubmit={handleSubmit} className="space-y-3">
         <PasteCaptureZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment}>
-          <Label htmlFor="comment-body">Add a comment</Label>
+          <Label htmlFor="comment-body" className="text-base">
+            Add a comment
+          </Label>
           <textarea
             id="comment-body"
             rows={3}
             value={body}
             onChange={(event) => setBody(event.target.value)}
-            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             placeholder="Add an update or answer a question…"
           />
         </PasteCaptureZone>
         <VoiceRecorder projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
         <FileAttachmentZone projectId={projectId} onAttached={addAttachment} onRemoved={removeAttachment} />
-        <Button type="submit" disabled={submitting}>
+        <Button type="submit" size="lg" disabled={submitting}>
           {submitting ? "Posting…" : "Post comment"}
         </Button>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-destructive">
             {error}
           </p>
         )}

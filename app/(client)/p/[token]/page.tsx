@@ -19,9 +19,9 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
 
   return (
     <IdentityGate>
-      <div className="mx-auto max-w-xl space-y-6 p-8">
+      <div className="mx-auto max-w-xl space-y-6 p-8 text-base">
         <div>
-          <h1 className="text-xl font-semibold">{project.name}</h1>
+          <h1 className="text-2xl font-semibold">{project.name}</h1>
           <WelcomeLine />
         </div>
 
@@ -30,7 +30,7 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
         </Button>
 
         {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing reported yet.</p>
+          <p className="text-muted-foreground">Nothing reported yet.</p>
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {items.map((item) => (
@@ -44,11 +44,11 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
                 >
                   <div className="flex items-center justify-between gap-4">
                     <p className="font-medium">{item.title}</p>
-                    <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                    <span className="shrink-0 text-sm font-medium text-muted-foreground">
                       {WORK_ITEM_STATUS_LABELS[item.status]}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-sm text-muted-foreground">
                     {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type]}
                   </p>
                 </Link>

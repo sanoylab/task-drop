@@ -799,3 +799,29 @@ immediately. Normal RSC refetch/streaming latency, not a data bug — the
 `createComment` transaction that links the attachment already committed
 before the route handler responds, confirmed by direct Postgres inspection
 matching the eventual render.
+
+## 2026-08-05 — P4.7: client-facing visual/accessibility pass
+
+SPEC.md's line is specific: "The client facing surface is calmer than
+mine: larger text, fewer controls, no jargon." Bumped body copy, form
+labels/inputs, and headings across every `/p/[token]/*` page and
+`components/client/*` from the owner-UI-shared `text-sm`/`text-xs` baseline
+up a step (`text-base`/`text-sm`, headings `text-xl`→`text-2xl`), and
+`Input`/select/textarea heights from `h-8` to `h-10`. Left the Phase 3
+capture components (`PasteCaptureZone`, `VoiceRecorder`, `FileAttachmentZone`)
+at their existing sizing rather than bumping them too — they're shared
+utility widgets P6.1 will also mount inside the *owner's* comment UI, and
+CLAUDE.md's ask is specifically that the client surface reads calmer than
+the owner's, not that every shared component grows unconditionally.
+
+Checked off the rest of SPEC.md's list against what's actually built so
+far: "no jargon, word 'ticket' never appears" — grepped `app/`/`components/`
+for "ticket", zero hits. "Focus rings" — already came for free from the
+shared `Input`/`Button`/native-`select` classes (`focus-visible:ring-3`),
+confirmed visible in a real browser via `Tab` navigation. "A label on every
+control" — every input already had one from earlier tasks, verified rather
+than assumed. "A keyboard reachable alternative to drag and drop" — already
+satisfied since P3.5/P3.8: both `PasteCaptureZone` and `FileAttachmentZone`
+have a file-input button alongside their drop zone. Left `aria-live` on
+toasts genuinely undone: no toast system exists yet (that's P5.3/P6.5's
+job) — nothing to retrofit without inventing the feature early.

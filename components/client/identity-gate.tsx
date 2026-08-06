@@ -42,25 +42,30 @@ export function IdentityGate({ children }: IdentityGateProps) {
 
   if (identity === null) {
     return (
-      <form onSubmit={handleSubmit} className="mx-auto max-w-sm space-y-4 p-8">
+      <form onSubmit={handleSubmit} className="mx-auto max-w-sm space-y-4 p-8 text-base">
         <div>
-          <h1 className="text-lg font-semibold">Before you get started</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-xl font-semibold">Before you get started</h1>
+          <p className="text-muted-foreground">
             We&apos;ll remember this on this device, so you only need to enter it once.
           </p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="client-name">Name</Label>
+          <Label htmlFor="client-name" className="text-base">
+            Name
+          </Label>
           <Input
             id="client-name"
             required
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Jordan Lee"
+            className="h-10 text-base"
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="client-email">Email</Label>
+          <Label htmlFor="client-email" className="text-base">
+            Email
+          </Label>
           <Input
             id="client-email"
             type="email"
@@ -68,11 +73,14 @@ export function IdentityGate({ children }: IdentityGateProps) {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="jordan@example.com"
+            className="h-10 text-base"
           />
         </div>
-        <Button type="submit">Continue</Button>
+        <Button type="submit" size="lg">
+          Continue
+        </Button>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-destructive">
             {error}
           </p>
         )}
