@@ -908,3 +908,52 @@ mutation's own response rather than instantly; P5.3 adds the optimistic
 update + undo-toast layer per PLAN.md's split. Kanban is the default view;
 List (P5.1's original render) is the "dense" toggle SPEC.md asks for,
 useful for scanning many items without column width overhead.
+
+## 2026-08-06 — P5.3: side panel, optimistic status updates, toast-with-undo
+
+`@base-ui/react/toast` is what "toast-with-undo" is built on — it ships
+inside the `@base-ui/react` dependency already installed for shadcn's
+primitives (P1.2), so this needed zero new packages, unlike most toast
+solutions (sonner, etc.) that would have needed a fresh approval note. One
+real gotcha: `useToastManager` is exported from `@base-ui/react/toast`'s
+top-level module only as a *type* (`export type * from "./useToastManager.js"`
+in its `.d.ts`); the actual runtime hook only exists on the `Toast`
+namespace object re-exported from `index.parts.js`. Importing it by name
+compiles fine syntactically but fails at `tsc` with "cannot be used as a
+value" — fixed by importing `{ Toast }` and calling `Toast.useToastManager()`
+everywhere it's needed (`components/toaster.tsx`,
+`lib/board/useChangeWorkItemStatus.ts`).
+
+"Toast-with-undo on failure" (PLAN.md's literal wording) is a slightly odd
+phrase taken literally — there's nothing successful to *undo* once a
+request has already failed. Read it as: the optimistic change itself is
+what gets undone (rolled back automatically via TanStack Query's
+`onMutate`/`onError` snapshot-and-restore), and the toast's actionable
+button retries the same status change rather than acting as a no-op "undo"
+confirmation. Verified end to end in a real browser two ways: the success
+path (changed status via the panel's select, confirmed the Kanban column
+counts updated before any network response could have landed — genuine
+optimism, not just an eventual refetch) and the failure path (mocked the
+status route to always 500, confirmed the optimistic change rolls back to
+the exact prior counts and a toast with a working Retry button appears).
+
+The side panel (`item-detail-panel.tsx`) intentionally does *not* embed
+attachments or comments yet, even though the client-facing equivalent
+(P4.6) already renders both — P6.1 is explicitly where "owner + client
+authors" comments and interleaved activity land, and building the owner's
+comment participation UI now would duplicate work that task needs to do
+properly anyway (interleaving, not just a bolted-on thread). What's here
+(title, status changer, description, type/impact/submitter, activity
+timeline reusing P2.9's `listActivityEvents`) covers this task's own
+explicit scope.
+
+Found and fixed a real bug while doing the first post-change production
+build, not caught by `typecheck`/`lint`: `item-detail-panel.tsx` originally
+imported `describeActivityEvent` from `lib/workItems/activity.ts`, which
+also exports the DB-touching `listActivityEvents` and imports
+`lib/db/client.ts` — pulling `postgres` (a Node-only package using `tls`/
+`net`) into the client bundle and failing the build outright ("Module not
+found: Can't resolve 'tls'"). Split the pure formatting function out into
+`lib/workItems/activityLabels.ts` (no `db` import) so client components can
+import it directly without dragging the server-only half of the module
+along; `activity.ts` re-exports it for existing server-side importers.

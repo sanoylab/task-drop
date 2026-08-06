@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeActivityEvent } from "./activity";
+import { describeActivityEvent } from "./activityLabels";
 
 describe("describeActivityEvent", () => {
   it("describes a status change", () => {

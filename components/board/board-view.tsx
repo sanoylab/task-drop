@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { clientImpactEnum, workItemStatusEnum, workItemTypeEnum } from "@/db/schema";
+import { ItemDetailPanel } from "@/components/board/item-detail-panel";
 import { KanbanBoard } from "@/components/board/kanban-board";
 import { Button } from "@/components/ui/button";
 import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
@@ -20,6 +21,7 @@ const CONTROL_CLASSNAME =
 export function BoardView({ projects }: { projects: Project[] }) {
   const [filters, setFilters] = useState<BoardFilter>({});
   const [view, setView] = useState<"kanban" | "list">("kanban");
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const { data: items, isLoading, isError } = useWorkItemsBoard(filters);
   const changeStatus = useChangeWorkItemStatus();
 
@@ -131,27 +133,39 @@ export function BoardView({ projects }: { projects: Project[] }) {
       {items && items.length === 0 && <p className="text-sm text-muted-foreground">No items match these filters.</p>}
 
       {items && items.length > 0 && view === "kanban" && (
-        <KanbanBoard items={items} onStatusChange={(id, status) => changeStatus.mutate({ id, status })} />
+        <KanbanBoard
+          items={items}
+          onStatusChange={(id, status) => changeStatus.mutate({ id, status })}
+          onSelectItem={setSelectedItemId}
+        />
       )}
 
       {items && items.length > 0 && view === "list" && (
         <ul className="divide-y divide-border rounded-lg border border-border">
           {items.map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-4 p-4">
-              <div>
-                <p className="font-medium">{item.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type as keyof typeof WORK_ITEM_TYPE_LABELS]} ·{" "}
-                  {item.submittedByName ?? "—"}
-                </p>
-              </div>
-              <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                {WORK_ITEM_STATUS_LABELS[item.status as keyof typeof WORK_ITEM_STATUS_LABELS]}
-              </span>
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => setSelectedItemId(item.id)}
+                className="flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <div>
+                  <p className="font-medium">{item.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type as keyof typeof WORK_ITEM_TYPE_LABELS]} ·{" "}
+                    {item.submittedByName ?? "—"}
+                  </p>
+                </div>
+                <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                  {WORK_ITEM_STATUS_LABELS[item.status as keyof typeof WORK_ITEM_STATUS_LABELS]}
+                </span>
+              </button>
             </li>
           ))}
         </ul>
       )}
+
+      {selectedItemId && <ItemDetailPanel itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />}
     </div>
   );
 }
