@@ -5,10 +5,13 @@ import { clientImpactEnum, workItemStatusEnum, workItemTypeEnum } from "@/db/sch
 import { ItemDetailPanel } from "@/components/board/item-detail-panel";
 import { KanbanBoard } from "@/components/board/kanban-board";
 import { Button } from "@/components/ui/button";
+import { useBulkChangeStatus } from "@/lib/board/useBulkChangeStatus";
 import { useChangeWorkItemStatus } from "@/lib/board/useChangeWorkItemStatus";
 import { useWorkItemsBoard } from "@/lib/board/useWorkItemsBoard";
 import type { BoardFilter } from "@/lib/workItems/schemas";
 import { CLIENT_IMPACT_LABELS, WORK_ITEM_STATUS_LABELS, WORK_ITEM_TYPE_LABELS } from "@/lib/workItems/labels";
+
+type Status = (typeof workItemStatusEnum.enumValues)[number];
 
 type Project = { id: string; name: string; code: string };
 
@@ -22,8 +25,33 @@ export function BoardView({ projects }: { projects: Project[] }) {
   const [filters, setFilters] = useState<BoardFilter>({});
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState<Status>("in_progress");
   const { data: items, isLoading, isError } = useWorkItemsBoard(filters);
   const changeStatus = useChangeWorkItemStatus();
+  const bulkChangeStatus = useBulkChangeStatus();
+
+  function toggleChecked(id: string) {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleCheckAll() {
+    if (!items) return;
+    setCheckedIds((prev) => (prev.size === items.length ? new Set() : new Set(items.map((item) => item.id))));
+  }
+
+  function applyBulkStatus() {
+    if (checkedIds.size === 0) return;
+    bulkChangeStatus.mutate(
+      { ids: Array.from(checkedIds), status: bulkStatus },
+      { onSuccess: () => setCheckedIds(new Set()) },
+    );
+  }
 
   function setFilter<K extends keyof BoardFilter>(key: K, value: BoardFilter[K]) {
     setFilters((prev) => ({ ...prev, [key]: value || undefined }));
@@ -141,28 +169,74 @@ export function BoardView({ projects }: { projects: Project[] }) {
       )}
 
       {items && items.length > 0 && view === "list" && (
-        <ul className="divide-y divide-border rounded-lg border border-border">
-          {items.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => setSelectedItemId(item.id)}
-                className="flex w-full items-center justify-between gap-4 p-4 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <div>
-                  <p className="font-medium">{item.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type as keyof typeof WORK_ITEM_TYPE_LABELS]} ·{" "}
-                    {item.submittedByName ?? "—"}
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs font-medium text-muted-foreground">
-                  {WORK_ITEM_STATUS_LABELS[item.status as keyof typeof WORK_ITEM_STATUS_LABELS]}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-2">
+          {/* SPEC.md: "Bulk select for status changes." Scoped to List view
+              — the "dense" view is where triaging many rows at once makes
+              sense; Kanban's drag-and-drop already handles the one-at-a-time
+              case. */}
+          <div className="flex items-center gap-3 text-sm">
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={checkedIds.size > 0 && checkedIds.size === items.length}
+                onChange={toggleCheckAll}
+                aria-label="Select all items"
+              />
+              {checkedIds.size > 0 ? `${checkedIds.size} selected` : "Select all"}
+            </label>
+            {checkedIds.size > 0 && (
+              <>
+                <select
+                  aria-label="Bulk status"
+                  className={CONTROL_CLASSNAME}
+                  value={bulkStatus}
+                  onChange={(event) => setBulkStatus(event.target.value as Status)}
+                >
+                  {workItemStatusEnum.enumValues.map((status) => (
+                    <option key={status} value={status}>
+                      {WORK_ITEM_STATUS_LABELS[status]}
+                    </option>
+                  ))}
+                </select>
+                <Button type="button" size="sm" onClick={applyBulkStatus} disabled={bulkChangeStatus.isPending}>
+                  {bulkChangeStatus.isPending ? "Applying…" : "Apply"}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setCheckedIds(new Set())}>
+                  Clear
+                </Button>
+              </>
+            )}
+          </div>
+
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {items.map((item) => (
+              <li key={item.id} className="flex items-center gap-3 p-4 hover:bg-muted">
+                <input
+                  type="checkbox"
+                  checked={checkedIds.has(item.id)}
+                  onChange={() => toggleChecked(item.id)}
+                  aria-label={`Select "${item.title}"`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setSelectedItemId(item.id)}
+                  className="flex flex-1 items-center justify-between gap-4 text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <div>
+                    <p className="font-medium">{item.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.shortRef} · {WORK_ITEM_TYPE_LABELS[item.type as keyof typeof WORK_ITEM_TYPE_LABELS]} ·{" "}
+                      {item.submittedByName ?? "—"}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                    {WORK_ITEM_STATUS_LABELS[item.status as keyof typeof WORK_ITEM_STATUS_LABELS]}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {selectedItemId && <ItemDetailPanel itemId={selectedItemId} onClose={() => setSelectedItemId(null)} />}

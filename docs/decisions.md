@@ -957,3 +957,25 @@ found: Can't resolve 'tls'"). Split the pure formatting function out into
 `lib/workItems/activityLabels.ts` (no `db` import) so client components can
 import it directly without dragging the server-only half of the module
 along; `activity.ts` re-exports it for existing server-side importers.
+
+## 2026-08-06 — P5.4: bulk select scoped to List view; no batch API endpoint
+
+Bulk select/status-change lives only in the List view, not Kanban —
+Kanban's whole interaction model is one-card-at-a-time (drag or the
+per-card select), and bulk operations are naturally a "scan many rows, act
+on several" task that the dense list view already exists for. Adding
+checkboxes to Kanban cards too would clutter a view that already has a
+drag handle and a status select competing for the same small card.
+
+`useBulkChangeStatus` loops the existing single-item
+`POST /api/work-items/{id}/status` route via `Promise.allSettled` rather
+than adding a batch endpoint — this is an occasional owner action on
+however many rows are checked, not a hot path, so N requests is simpler
+than new API surface for it. Non-optimistic on purpose, unlike P5.3's
+single-item change: reconciling an optimistic bulk update against a
+partial-failure result (some ids succeed, some don't) is meaningfully more
+complexity than "wait for the real result, then refetch" — deliberately
+not matching P5.3's pattern here. Verified end to end in a real browser:
+selected two items via checkboxes in List view, applied a bulk status
+change, and confirmed both moved into the correct Kanban column after
+switching views.
