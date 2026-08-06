@@ -8,3 +8,15 @@ export const presignUploadInputSchema = z.object({
 });
 
 export type PresignUploadInput = z.infer<typeof presignUploadInputSchema>;
+
+// width/height (images) and durationSeconds (audio) are measured
+// client-side once the file is actually decoded and only apply to their
+// respective kinds — all optional here, service.ts only sets what's given.
+export const completeUploadInputSchema = z.object({
+  id: z.uuid(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  durationSeconds: z.number().int().positive().optional(),
+});
+
+export type CompleteUploadInput = z.infer<typeof completeUploadInputSchema>;

@@ -321,3 +321,27 @@ presign time and never changed. `commentId` stays nullable and unrelated
 
 Migration `0002_attachments_nullable_work_item.sql`: drops the `NOT NULL`
 on `work_item_id`, adds `project_id uuid NOT NULL` + FK to `projects.id`.
+
+## 2026-08-05 — P3.3: cleanup soft-deletes stale pending uploads; cron route gated by `CRON_SECRET`
+
+SPEC.md's literal wording for the daily cleanup is "deletes rows stuck in
+pending for more than 24 hours," but CLAUDE.md's data model section is a
+blanket rule with no stated exception: "soft delete (`deletedAt`) — no hard
+deletes anywhere in the app." `attachments` already has `deletedAt`.
+Reading SPEC.md's "deletes" as the user-facing effect (the row stops
+counting as a live attachment) rather than a literal `DELETE` statement,
+`cleanupStalePendingUploads()` sets `deletedAt`, consistent with every other
+mutation path in the app. (The `rateLimits` exemption recorded earlier in
+this log doesn't apply here — that table was exempted for being a pure
+counter with no user content, which a stuck upload's filename/metadata
+isn't.)
+
+The cleanup route is a plain unauthenticated Route Handler reachable at a
+fixed path, but it mutates data on every call — unlike the read-only
+`/api/health`, it needs a gate. Vercel Cron sends
+`Authorization: Bearer $CRON_SECRET` automatically on cron-triggered
+requests when `CRON_SECRET` is set as a project env var (Vercel's
+documented convention for protecting cron routes), so the route checks that
+header against the env var rather than adding a new auth scheme. Wired via
+`vercel.json`'s `crons` array (daily, 03:00). Left unset in `.env.local`
+since local dev triggers the route manually.
