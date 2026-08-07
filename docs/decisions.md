@@ -1459,3 +1459,35 @@ the client pages have no QueryProvider (it lives in the owner layout) and one
 panel does not justify adding one. The standalone `/p/{token}/items/{id}` page
 is kept and linked from the panel footer, so a request still has a shareable
 address for bookmarks and emailed links.
+
+## 2026-08-06 — Client page header: compact, actionable, and sticky
+
+The masthead was ~340px of chrome before a single request was visible, and its
+per-stage legend (7 New · 18 In progress · 3 Needs you · 16 Done) repeated the
+inbox's filter chips verbatim a few pixels below — the same four numbers twice,
+except the chips are also clickable.
+
+Changes:
+
+- ProjectProgress drops the legend and keeps what chips cannot do: proportion
+  at a glance. Now two lines — "16 of 44 requests closed / 36%" over a slim
+  stacked bar.
+- Progress and actions share one row instead of stacking, and the welcome line
+  folds into a single sentence that says what the page is.
+- The needs-you count became an action: a pill linking to `#needs-you`, which
+  is the anchor on the inbox's blocked group (with scroll-mt so the sticky bar
+  does not cover the heading).
+- New StickyProjectBar: once the masthead scrolls away — which it does
+  immediately with forty requests — the project name and "Report something"
+  would otherwise be gone entirely. Scroll listener rather than
+  IntersectionObserver (the trigger is a distance, not an element), rAF
+  throttled, and kept mounted-but-hidden so nothing reflows as it appears.
+
+Header height measured before and after: 340px -> 262px, taking the list from
+about five rows above the fold to eleven.
+
+Fixed while doing it: `WelcomeLine` rendered a `<p>`, and folding it into a
+sentence nested it inside another `<p>` — invalid HTML that React reports as a
+hydration error. It renders a `<span>` now, and the item detail page wraps it
+itself. Caught by watching the browser console during the screenshot run, not
+by any test.

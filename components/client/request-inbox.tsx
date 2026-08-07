@@ -144,7 +144,12 @@ function Group({
   const hidden = items.length - visible.length;
 
   return (
-    <section aria-label={CLIENT_COLUMN_LABELS[column]}>
+    <section
+      // Anchor target for the header's "N waiting on you" link.
+      id={isBlocked ? "needs-you" : undefined}
+      aria-label={CLIENT_COLUMN_LABELS[column]}
+      className="scroll-mt-16"
+    >
       <header className="flex items-center gap-2 px-1 pt-4 pb-2">
         <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", tone.dot)} />
         <h3

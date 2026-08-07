@@ -1,14 +1,17 @@
 import type { workItemStatusEnum } from "@/db/schema";
 
 import { cn } from "@/lib/utils";
-import { BOARD_COLUMNS, CLIENT_COLUMN_LABELS, COLUMN_TONE, groupByColumn } from "@/lib/workItems/columns";
+import { BOARD_COLUMNS, COLUMN_TONE, groupByColumn } from "@/lib/workItems/columns";
 
 type Status = (typeof workItemStatusEnum.enumValues)[number];
 
 // A stacked distribution bar, not a "progress bar": it shows where every
-// request currently sits rather than implying a single linear percentage.
-// The headline number is the one thing a client actually wants to know —
-// how much is finished.
+// request currently sits rather than implying one linear track.
+//
+// The per-stage legend that used to sit under this bar is gone — the inbox's
+// filter chips a few pixels below carry exactly the same four counts, and are
+// clickable besides. This keeps the part chips can't do (proportion, at a
+// glance) and drops the part they do better.
 export function ProjectProgress({ items }: { items: { status: Status }[] }) {
   const grouped = groupByColumn(items);
   const total = items.length;
@@ -21,40 +24,31 @@ export function ProjectProgress({ items }: { items: { status: Status }[] }) {
     column,
     count: grouped[column].length,
     tone: COLUMN_TONE[column],
-    label: CLIENT_COLUMN_LABELS[column],
   })).filter((segment) => segment.count > 0);
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-7">
-      <div className="flex items-baseline gap-2 sm:flex-col sm:items-start sm:gap-0">
-        <span className="title-face text-5xl leading-none tabular-nums">{percent}%</span>
-        <span className="text-sm text-muted-foreground">complete</span>
+    <div className="max-w-md space-y-2">
+      <div className="flex items-baseline justify-between gap-4">
+        <p className="text-sm text-muted-foreground">
+          <span className="text-base font-semibold text-foreground tabular-nums">{doneCount}</span>{" "}
+          of <span className="font-semibold text-foreground tabular-nums">{total}</span> requests
+          closed
+        </p>
+        <span className="title-face text-2xl leading-none tabular-nums">{percent}%</span>
       </div>
 
-      <div className="min-w-0 flex-1 space-y-2.5">
-        <div
-          className="flex h-2.5 gap-1 overflow-hidden rounded-full"
-          role="img"
-          aria-label={`${doneCount} of ${total} requests closed`}
-        >
-          {segments.map(({ column, count, tone }) => (
-            <span
-              key={column}
-              className={cn("block rounded-full", tone.bar)}
-              style={{ flexGrow: count }}
-            />
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {segments.map(({ column, count, tone, label }) => (
-            <span key={column} className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <span aria-hidden className={cn("size-1.5 rounded-full", tone.dot)} />
-              <span className="font-medium text-foreground tabular-nums">{count}</span>
-              {label}
-            </span>
-          ))}
-        </div>
+      <div
+        className="flex h-2 gap-0.5 overflow-hidden rounded-full"
+        role="img"
+        aria-label={`${doneCount} of ${total} requests closed`}
+      >
+        {segments.map(({ column, count, tone }) => (
+          <span
+            key={column}
+            className={cn("block rounded-full", tone.bar)}
+            style={{ flexGrow: count }}
+          />
+        ))}
       </div>
     </div>
   );

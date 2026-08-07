@@ -60,7 +60,9 @@ export default async function ClientItemDetailPage({
             <TypeBadge type={item.type} />
             <ImpactBadge impact={item.clientImpact} />
           </div>
-          <WelcomeLine />
+          <p className="text-sm text-muted-foreground">
+            <WelcomeLine />
+          </p>
         </div>
 
         {item.status === "needs_info" && (

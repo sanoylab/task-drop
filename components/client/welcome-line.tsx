@@ -8,5 +8,8 @@ import { useClientIdentity } from "@/lib/client/use-client-identity";
 export function WelcomeLine() {
   const { identity } = useClientIdentity();
   if (!identity) return null;
-  return <p className="text-sm text-muted-foreground">Welcome, {identity.name}.</p>;
+  // A <span>, not a <p>: this now appears inside a sentence on the project
+  // page, and a <p> nested in a <p> is invalid HTML that React surfaces as a
+  // hydration error. Callers that want it on its own line wrap it themselves.
+  return <span>Welcome, {identity.name}.</span>;
 }
