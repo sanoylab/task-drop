@@ -1391,3 +1391,36 @@ asserts upload and download URLs are still issued. Verified beyond the unit
 test by moving `.env.local` aside and running a full `npm run build` with only
 `DATABASE_URL`, `SESSION_SECRET`, and the owner credentials set — the exact
 shape of the failing Vercel environment.
+
+## 2026-08-06 — Client request list becomes an inbox, not a board
+
+The four-column client Kanban was designed against the seven-item demo seed. At
+forty-odd requests it fell apart: columns of wildly different heights, a very
+long scroll, and no way to find a specific request. The owner reviewed three
+redesigns and picked the "Inbox" direction.
+
+One line per request, grouped by stage under sticky headings, with search,
+stage-filter chips and sort on top. Roughly three times the previous density.
+
+Details that matter:
+
+- The status pill is a fixed-width column on desktop so every title starts on
+  the same vertical line. That alignment is most of what makes a long list
+  scannable, and it is why the pill is not simply inline with the title.
+- Titles wrap on mobile and truncate only from `sm:` up. Truncating on a phone
+  produced "Login button does nothing o…", which is useless on the screen most
+  clients actually open the link on. The meta line uses `sm:contents` so one
+  mobile row dissolves into separate grid cells on desktop rather than being
+  duplicated in markup.
+- Stage counts come from the unfiltered set: the chips are navigation, so they
+  must not all collapse to zero the moment one is selected.
+- Each group pages at 8 rows with "Show N more" — no dependency, and no
+  virtualisation needed at the volumes this app is for.
+- The filter/sort/search logic lives in lib/client/request-filters.ts as pure
+  functions so it is unit-tested without rendering anything (13 tests, including
+  `#DEMO-31` pasted from an email and a guard against NaN sort ordering).
+
+Removed with it: `NeedsYouCallout` and `ClientKanban`. The callout said "3
+requests are waiting on you" directly above a "Needs you" chip and a "Needs you"
+group — three statements of the same fact. The inbox surfaces it structurally
+instead, and the group is pinned first and tinted.

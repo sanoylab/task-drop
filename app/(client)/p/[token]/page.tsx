@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { Inbox, MessageSquarePlus } from "lucide-react";
-import { ClientKanban } from "@/components/client/client-kanban";
+import { MessageSquarePlus } from "lucide-react";
+import { RequestInbox } from "@/components/client/request-inbox";
 import { IdentityGate } from "@/components/client/identity-gate";
-import { NeedsYouCallout } from "@/components/client/needs-you-callout";
 import { ProjectProgress } from "@/components/client/project-progress";
 import { WelcomeLine } from "@/components/client/welcome-line";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { resolveClientEntry } from "@/lib/accessLinks/entry";
 import { cn } from "@/lib/utils";
 import { listWorkItemsByProject, listWorkItemsByProjectAndAccessLink } from "@/lib/workItems/service";
@@ -21,8 +19,6 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
   const items = accessLink.canViewAllItems
     ? await listWorkItemsByProject(project.id)
     : await listWorkItemsByProjectAndAccessLink(project.id, accessLink.id);
-
-  const needsYou = items.filter((item) => item.status === "needs_info");
 
   return (
     <IdentityGate>
@@ -79,25 +75,21 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
         </header>
 
         <main className="mx-auto max-w-6xl space-y-6 px-6 py-8 sm:px-8">
-          <NeedsYouCallout items={needsYou} token={token} />
-
-          {items.length === 0 ? (
-            <Card className="flex flex-col items-center gap-2 border-dashed p-14 text-center">
-              <span className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground">
-                <Inbox className="size-5" />
-              </span>
-              <p className="font-medium">Nothing reported yet</p>
-              <p className="max-w-sm text-sm text-muted-foreground">
-                When you report something, it&apos;ll appear here so you can follow it all the way
-                through.
-              </p>
-            </Card>
-          ) : (
-            <section className="space-y-3">
-              <h2 className="text-sm font-medium text-muted-foreground">Your requests</h2>
-              <ClientKanban items={items} token={token} />
-            </section>
-          )}
+          {/* Serialised for the client component: Dates cross the RSC
+              boundary fine, but the filter/sort helpers are plain functions
+              shared with the unit tests, which work in ISO strings. */}
+          <RequestInbox
+            token={token}
+            items={items.map((item) => ({
+              id: item.id,
+              shortRef: item.shortRef,
+              title: item.title,
+              status: item.status,
+              type: item.type,
+              createdAt: item.createdAt.toISOString(),
+              updatedAt: item.updatedAt.toISOString(),
+            }))}
+          />
 
           <p className="pt-2 text-center text-xs text-muted-foreground">
             Only you and the team working on {project.name} can see this page.
