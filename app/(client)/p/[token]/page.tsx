@@ -8,6 +8,7 @@ import { WelcomeLine } from "@/components/client/welcome-line";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { resolveClientEntry } from "@/lib/accessLinks/entry";
+import { projectHue, projectInitials } from "@/lib/client/project-accent";
 import { cn } from "@/lib/utils";
 import { listWorkItemsByProject, listWorkItemsByProjectAndAccessLink } from "@/lib/workItems/service";
 
@@ -34,46 +35,63 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
         {/* Masthead. Deliberately its own band rather than a card: the project
             name is the page's identity, and boxing it makes it just another
             widget competing with the board. */}
-        <header className="relative overflow-hidden border-b border-border bg-sidebar/60">
+        <header
+          className="paper-grain project-accent relative overflow-hidden border-b border-border"
+          style={{ "--project-h": String(projectHue(project)) } as React.CSSProperties}
+        >
+          {/* The band is tinted with the project's own hue, so two clients
+              never open the same-looking page. */}
           <div
             aria-hidden
-            className="pointer-events-none absolute -top-40 -left-24 size-[32rem] rounded-full bg-primary/10 blur-3xl"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                "radial-gradient(120% 140% at 8% -30%, var(--project-accent-soft), transparent 60%)",
+            }}
           />
           <div
             aria-hidden
-            className="pointer-events-none absolute -right-32 -bottom-40 size-[26rem] rounded-full bg-status-info/10 blur-3xl"
+            className="pointer-events-none absolute -right-24 -bottom-32 size-[24rem] rounded-full bg-status-info/10 blur-3xl"
           />
 
-          <div className="relative mx-auto max-w-6xl px-6 pt-7 pb-8 sm:px-8">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-1.5">
-                {project.clientName && (
-                  <p className="font-mono text-xs tracking-[0.14em] text-muted-foreground uppercase">
-                    {project.clientName}
-                  </p>
-                )}
-                <h1 className="title-face text-4xl text-balance sm:text-[2.75rem]">{project.name}</h1>
-                <p className="text-muted-foreground text-pretty">
-                  <WelcomeLine /> Everything you&apos;ve reported, and where it stands.
-                </p>
-              </div>
+          <div className="relative mx-auto max-w-6xl px-6 pt-8 pb-9 sm:px-8">
+            {/* Out of the composition's flow: a utility control, not part of
+                the hero's hierarchy. */}
+            <div className="absolute top-6 right-6 sm:right-8">
               <ThemeToggle />
             </div>
 
-            <div className="mt-7 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-              {items.length > 0 && <ProjectProgress items={items} />}
+            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+              <div className="min-w-0 space-y-4">
+                <div className="flex items-start gap-4">
+                  <span
+                    aria-hidden
+                    className="grid size-14 shrink-0 place-items-center rounded-2xl text-lg font-bold shadow-sm ring-1 ring-black/5"
+                    style={{
+                      background: "var(--project-accent)",
+                      color: "var(--card)",
+                    }}
+                  >
+                    {projectInitials(project.name)}
+                  </span>
 
-              <div className="flex flex-col gap-2 sm:items-end">
-                <div className="flex flex-wrap items-center gap-2">
-                  {needsYouCount > 0 && (
-                    <a
-                      href="#needs-you"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-status-info/35 bg-status-info/10 px-3 py-1.5 text-sm font-semibold text-status-info transition-colors hover:bg-status-info/15 focus-visible:ring-3 focus-visible:ring-status-info/30 focus-visible:outline-none"
-                    >
-                      <span aria-hidden className="size-1.5 rounded-full bg-status-info" />
-                      {needsYouCount} waiting on you
-                    </a>
-                  )}
+                  <div className="min-w-0 space-y-1">
+                    {project.clientName && (
+                      <p className="font-mono text-xs tracking-[0.14em] text-muted-foreground uppercase">
+                        {project.clientName}
+                      </p>
+                    )}
+                    <h1 className="title-face text-4xl leading-[1.05] text-balance sm:text-[3rem]">
+                      {project.name}
+                    </h1>
+                  </div>
+                </div>
+
+                <p className="max-w-md text-muted-foreground text-pretty">
+                  <WelcomeLine /> Everything you&apos;ve reported, and where it stands.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <Link
                     href={`/p/${token}/new`}
                     className={cn(buttonVariants({ size: "lg" }), "h-11 px-5 text-base")}
@@ -81,11 +99,25 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
                     <MessageSquarePlus className="size-4" />
                     Report something
                   </Link>
+                  {needsYouCount > 0 && (
+                    <a
+                      href="#needs-you"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-lg border border-status-info/35 bg-status-info/10 px-4 text-sm font-semibold text-status-info transition-colors hover:bg-status-info/15 focus-visible:ring-3 focus-visible:ring-status-info/30 focus-visible:outline-none"
+                    >
+                      <span aria-hidden className="size-1.5 rounded-full bg-status-info" />
+                      {needsYouCount} waiting on you
+                    </a>
+                  )}
                 </div>
-                <p className="text-sm text-muted-foreground text-pretty sm:text-right">
-                  Paste a screenshot or record a voice note — whatever&apos;s easiest.
-                </p>
               </div>
+
+              {/* The status object, given the weight a 2px bar could never
+                  carry — and a card so it reads as a thing, not a decoration. */}
+              {items.length > 0 && (
+                <div className="surface-highlight shrink-0 rounded-2xl border border-border bg-card/70 p-5 backdrop-blur-sm">
+                  <ProjectProgress items={items} />
+                </div>
+              )}
             </div>
           </div>
         </header>
@@ -96,6 +128,7 @@ export default async function ClientEntryPage({ params }: { params: Promise<{ to
               shared with the unit tests, which work in ISO strings. */}
           <RequestInbox
             token={token}
+            refHint={items[0]?.shortRef ?? `${project.code}-1`}
             items={items.map((item) => ({
               id: item.id,
               shortRef: item.shortRef,

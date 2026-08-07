@@ -225,6 +225,32 @@
     letter-spacing: -0.015em;
     font-weight: 500;
   }
+  /* A whisper of paper grain. Atelier's ground is meant to read as stock, not
+     as a flat fill — at 2.5% it is invisible as texture and only stops a large
+     tinted band looking like a grey rectangle. Inline SVG so there is no
+     request and nothing for the CSP to allow beyond `data:`. */
+  .paper-grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .dark .paper-grain::before { opacity: 0.04; }
+
+  /* Per-project accent. Only the hue varies (see lib/client/project-accent.ts);
+     saturation and lightness are pinned per theme so no project can choose
+     something illegible on paper. */
+  .project-accent {
+    --project-accent: hsl(var(--project-h) 34% 32%);
+    --project-accent-soft: hsl(var(--project-h) 40% 94%);
+  }
+  .dark .project-accent {
+    --project-accent: hsl(var(--project-h) 42% 66%);
+    --project-accent-soft: hsl(var(--project-h) 24% 20%);
+  }
+
   .scrollbar-slim {
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;

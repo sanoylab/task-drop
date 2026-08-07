@@ -1491,3 +1491,36 @@ sentence nested it inside another `<p>` — invalid HTML that React reports as a
 hydration error. It renders a `<span>` now, and the item detail page wraps it
 itself. Caught by watching the browser console during the screenshot run, not
 by any test.
+
+## 2026-08-06 — Client header: per-project identity, a status ring, paper grain
+
+The header was tidy but generic — a grey band, a 2px bar, and the same page for
+every client. Three changes, each fixing something specific:
+
+**Per-project accent.** `projects.color` has existed since Phase 1 and was
+never rendered — and in practice it is null. `lib/client/project-accent.ts`
+turns a project into a single hue: the owner's colour when set, otherwise a
+stable FNV-1a hash of the project code, so "Acme" is always the same colour
+with no configuration. Only the hue travels; saturation and lightness are
+pinned per theme, so no project can pick something illegible on paper. It
+drives the monogram tile and a soft wash behind the header, which is what stops
+two clients opening pages that look identical.
+
+**A segmented ring instead of a bar.** Same information as the old stacked bar,
+but it reads as a status object rather than a loading indicator, and it gives
+the header a focal point. r = 15.9155 makes the circumference exactly 100, so
+stroke-dasharray takes percentages with no per-segment arithmetic. It sits in a
+small card alongside "16 of 44 requests closed" and "Last update 1 hour ago" —
+deliberately *not* a per-stage legend, which would have reintroduced the
+duplication removed in the previous pass.
+
+**Paper grain.** An inline SVG feTurbulence at 2.5% opacity. Invisible as
+texture; it exists only so a large tinted band stops reading as a grey
+rectangle. Data URI, so nothing to fetch and nothing for the CSP beyond `data:`.
+
+Two bugs found by looking at the rendered result rather than the code: the ring
+initially used `COLUMN_TONE[column].bar` (a `bg-*` class) with
+`stroke: currentColor`, which made every arc the inherited ink colour — one
+solid dark ring; it needs the `text-*` variant. And the search placeholder was
+hardcoded to "#DEMO-31", which told a Northwind client to search for another
+project's reference — it now takes a real ref from the project it is rendering.

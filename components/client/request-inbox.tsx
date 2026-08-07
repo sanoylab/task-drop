@@ -195,7 +195,17 @@ function Group({
 // one line per request, grouped by stage, with search, stage filters and sort
 // on top. The filtering itself lives in lib/client/request-filters.ts so it is
 // unit-tested independently of this component.
-export function RequestInbox({ items, token }: { items: ClientRequest[]; token: string }) {
+export function RequestInbox({
+  items,
+  token,
+  refHint,
+}: {
+  items: ClientRequest[];
+  token: string;
+  // A real reference from this project, so the placeholder doesn't tell a
+  // Northwind client to search for "#DEMO-31".
+  refHint: string;
+}) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState<StageFilter>("all");
@@ -229,7 +239,7 @@ export function RequestInbox({ items, token }: { items: ClientRequest[]; token: 
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             aria-label="Search your requests"
-            placeholder="Search requests or #DEMO-31…"
+            placeholder={`Search requests or #${refHint}…`}
             className="h-10 w-full rounded-lg border border-input bg-card pr-3 pl-9 text-sm shadow-xs transition-colors outline-none placeholder:text-muted-foreground hover:border-ring/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 dark:bg-input/25"
           />
         </div>
