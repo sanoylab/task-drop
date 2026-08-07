@@ -53,9 +53,11 @@ describe("GET /api/work-items/[id]/activity", () => {
     return project;
   }
 
-  it("returns 401 without an owner session", async () => {
+  // 404, not 401 — see the note in ../route.test.ts. Per-item scoping for
+  // anonymous clients is covered in ../client-access.test.ts.
+  it("returns 404 without any session", async () => {
     const response = await getRequest(randomUUID());
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(404);
   });
 
   it("lists activity events for an item in order", async () => {

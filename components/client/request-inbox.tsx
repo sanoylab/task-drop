@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, Inbox, Search, SearchX } from "lucide-react";
 
+import { RequestDetailPanel } from "@/components/client/request-detail-panel";
 import { Select } from "@/components/ui/select";
 import { TypeBadge } from "@/components/ui/status-badge";
 import { formatRelativeTime } from "@/lib/format/relative-time";
@@ -69,7 +69,7 @@ function StageChip({
   );
 }
 
-function RequestRow({ item, token }: { item: ClientRequest; token: string }) {
+function RequestRow({ item, onOpen }: { item: ClientRequest; onOpen: (id: string) => void }) {
   const column = columnForStatus(item.status);
   const isBlocked = column === "blocked";
   const isDeclined = item.status === "declined";
@@ -77,10 +77,11 @@ function RequestRow({ item, token }: { item: ClientRequest; token: string }) {
 
   return (
     <li>
-      <Link
-        href={`/p/${token}/items/${item.id}`}
+      <button
+        type="button"
+        onClick={() => onOpen(item.id)}
         className={cn(
-          "group grid gap-x-3 gap-y-1 px-3 py-3 transition-colors sm:grid-cols-[7.5rem_1fr_auto_auto_auto] sm:items-center sm:py-2",
+          "group grid w-full gap-x-3 gap-y-1 px-3 py-3 text-left transition-colors sm:grid-cols-[7.5rem_1fr_auto_auto_auto] sm:items-center sm:py-2",
           "hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/40 focus-visible:outline-none",
           isBlocked && "bg-status-info/[0.07] hover:bg-status-info/[0.11]",
           isDeclined && "opacity-65 hover:opacity-100",
@@ -120,7 +121,7 @@ function RequestRow({ item, token }: { item: ClientRequest; token: string }) {
             />
           </span>
         </span>
-      </Link>
+      </button>
     </li>
   );
 }
@@ -128,11 +129,11 @@ function RequestRow({ item, token }: { item: ClientRequest; token: string }) {
 function Group({
   column,
   items,
-  token,
+  onOpen,
 }: {
   column: BoardColumn;
   items: ClientRequest[];
-  token: string;
+  onOpen: (id: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   if (items.length === 0) return null;
@@ -167,7 +168,7 @@ function Group({
       >
         <ul className="divide-y divide-border">
           {visible.map((item) => (
-            <RequestRow key={item.id} item={item} token={token} />
+            <RequestRow key={item.id} item={item} onOpen={onOpen} />
           ))}
         </ul>
 
@@ -190,6 +191,7 @@ function Group({
 // on top. The filtering itself lives in lib/client/request-filters.ts so it is
 // unit-tested independently of this component.
 export function RequestInbox({ items, token }: { items: ClientRequest[]; token: string }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState<StageFilter>("all");
   const [sort, setSort] = useState<SortOrder>("recent");
@@ -210,6 +212,10 @@ export function RequestInbox({ items, token }: { items: ClientRequest[]; token: 
 
   return (
     <div className="space-y-4">
+      {openId && (
+        <RequestDetailPanel itemId={openId} token={token} onClose={() => setOpenId(null)} />
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-52 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -284,7 +290,7 @@ export function RequestInbox({ items, token }: { items: ClientRequest[]; token: 
       ) : (
         <div>
           {GROUP_ORDER.map((column) => (
-            <Group key={column} column={column} items={grouped.get(column) ?? []} token={token} />
+            <Group key={column} column={column} items={grouped.get(column) ?? []} onOpen={setOpenId} />
           ))}
         </div>
       )}

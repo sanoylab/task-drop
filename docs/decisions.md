@@ -1424,3 +1424,38 @@ Removed with it: `NeedsYouCallout` and `ClientKanban`. The callout said "3
 requests are waiting on you" directly above a "Needs you" chip and a "Needs you"
 group — three statements of the same fact. The inbox surfaces it structurally
 instead, and the group is pinned first and tinted.
+
+## 2026-08-06 — Client request detail opens in a side panel
+
+The owner board opens an item in a side panel so triage never loses board
+context (P5.3). The client list now does the same: clicking a row opens the
+request beside the list instead of navigating away, which matters most for the
+one thing clients actually have to do — answer a question and get back to what
+they were doing.
+
+This required widening two endpoints. `GET /api/work-items/[id]` and
+`GET /api/work-items/[id]/activity` were owner-only, because the side panel was
+an owner-board feature. Both now use the dual-role pattern the comments route
+already established:
+
+    const workItem = await getWorkItem(id);
+    if (!workItem) return apiError(404, "Not found.");
+    const access = await requireProjectAccess(workItem.projectId);
+    if (!access || !canAccessWorkItem(access, workItem)) return apiError(404, "Not found.");
+
+`canAccessWorkItem` is the part that matters: `requireProjectAccess` alone only
+proves the caller may see *the project*, so without it a submit-only link could
+read an item somebody else submitted. `app/api/work-items/[id]/client-access.test.ts`
+covers exactly that, plus the canViewAllItems case, the owner case, and no
+session at all.
+
+They answer 404 rather than 401, so the response never confirms an item exists
+to a caller with no access — the same reasoning as P3.2's upload routes. Two
+existing tests asserted 401 and were updated with that note; PATCH stays
+owner-only and still 401s.
+
+The panel fetches with plain `fetch` and `useState` rather than TanStack Query:
+the client pages have no QueryProvider (it lives in the owner layout) and one
+panel does not justify adding one. The standalone `/p/{token}/items/{id}` page
+is kept and linked from the panel footer, so a request still has a shareable
+address for bookmarks and emailed links.

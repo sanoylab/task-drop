@@ -49,12 +49,16 @@ describe("/api/work-items/[id]", () => {
     return createWorkItem({ projectId: project.id, title: "Original title", type: "bug" });
   }
 
-  it("GET returns 401 when not signed in", async () => {
+  // 404, not 401: GET is dual-role now (the client's request detail panel
+  // reads it), and requireProjectAccess-gated routes answer "Not found" so the
+  // response never confirms an item exists to someone with no access. PATCH
+  // below is still owner-only and still 401s.
+  it("GET returns 404 when not signed in", async () => {
     const item = await createTestItem();
     const response = await GET(new Request("http://localhost"), {
       params: Promise.resolve({ id: item.id }),
     });
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(404);
   });
 
   it("GET returns 404 for a nonexistent item", async () => {
